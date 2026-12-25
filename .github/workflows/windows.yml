@@ -1,0 +1,71 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sound:
+    name: Sound checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: node engine/tests/check.js
+  windows:
+    name: VST3 for Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the WebView2 library
+        run: nuget install Microsoft.Web.WebView2 -Version 1.0.3485.44 -OutputDirectory packages -Source https://api.nuget.org/v3/index.json
+      - name: Configure
+        run: cmake -B build -A x64 "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$($PWD.Path -replace '\\','/')/packages" -DCIPERKI_STANDALONE=ON -DCIPERKI_SPEED=ON
+      - name: Compile
+        run: cmake --build build --config Release --parallel
+      - name: Speed
+        run: (Get-ChildItem build -Recurse -Filter ciperki_speed.exe | Select-Object -First 1).FullName | ForEach-Object { & $_ plugin/default.bin }
+      - name: Validate at the strictest level
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile pv.zip
+          Expand-Archive pv.zip pv
+          $p = Start-Process pv/pluginval.exe -ArgumentList '--strictness-level','10','--verbose','--timeout-ms','300000','--validate',"`"$PWD\build\ciperki_artefacts\Release\VST3\ciperki.vst3`"" -PassThru -Wait -RedirectStandardOutput pv.log -RedirectStandardError pv.err
+          Get-Content pv.log -Tail 40
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Photograph the real window
+        continue-on-error: true
+        run: |
+          $app = Start-Process "build\ciperki_artefacts\Release\Standalone\ciperki.exe" -PassThru
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $s = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Left, $s.Top, 0, 0, $b.Size)
+          $b.Save("$PWD\window.png")
+          Stop-Process $app
+      - name: Pack
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item -Recurse build\ciperki_artefacts\Release\VST3\ciperki.vst3 out\
+          Copy-Item README.md, ui\host-grotesk-license.txt out\
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ciperki-windows
+          path: out
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: checks
+          path: |
+            window.png
+            pv.log
+          if-no-files-found: ignore
