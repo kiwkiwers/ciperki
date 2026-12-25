@@ -2,6 +2,7 @@ name: Windows build
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +21,8 @@ jobs:
     name: VST3 for Windows
     runs-on: windows-latest
     timeout-minutes: 45
+    permissions:
+      contents: write # only to put the finished plugin on this repository's Releases page
     defaults:
       run:
         shell: pwsh
@@ -56,16 +59,12 @@ jobs:
           New-Item -ItemType Directory out | Out-Null
           Copy-Item -Recurse build\ciperki_artefacts\Release\VST3\ciperki.vst3 out\
           Copy-Item README.md, ui\host-grotesk-license.txt out\
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ciperki-windows
-          path: out
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: checks
-          path: |
-            window.png
-            pv.log
-          if-no-files-found: ignore
+      - name: Put it on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path out\* -DestinationPath ciperki-windows.zip
+          gh release view windows *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create windows --prerelease --target $env:GITHUB_SHA --title "ciperki for Windows" --notes "The latest build that passed every check. Unzip it and copy the ciperki.vst3 folder to C:\Program Files\Common Files\VST3. The picture shows the window on the machine that built it." }
+          $files = @('ciperki-windows.zip'); if (Test-Path window.png) { $files += 'window.png' }
+          gh release upload windows @files --clobber

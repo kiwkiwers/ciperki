@@ -4,7 +4,7 @@ A drum instrument for Windows (VST3). Sixteen drums, each with five related soun
 
 ## Install in Ableton Live 12
 
-1. Copy the whole `ciperki.vst3` folder to `C:\Program Files\Common Files\VST3`.
+1. Download `ciperki-windows.zip` from this repository's Releases page, unzip it, and copy the whole `ciperki.vst3` folder to `C:\Program Files\Common Files\VST3`.
 2. In Live: Settings, Plug-Ins, turn on "Use VST3 Plug-In System Folders", then Rescan.
 3. Drag ciperki from Plug-Ins onto a MIDI track.
 
@@ -35,7 +35,7 @@ Windows may warn that the file is from an unknown publisher, because it is not s
 
 ## Build it yourself
 
-Every push to `main` builds the plugin for Windows, runs pluginval at its strictest level and attaches `ciperki-windows` to the run under Actions.
+Every push to `main` builds the plugin for Windows, runs pluginval at its strictest level and, if that passes, replaces the download on the Releases page.
 
 On your own machine, with Visual Studio 2022 or newer, CMake, NuGet and Git:
 
