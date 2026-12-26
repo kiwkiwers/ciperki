@@ -8,7 +8,7 @@ namespace cip {
 class Hearing {
 public:
     static constexpr int kN = 512, kLen = 10800, kMoments = 7, kTones = 15, kHeard = 8 + kMoments * kTones;
-    Hearing() { eng.prepare (kRate); eng.dry = true; for (int i = 0; i < kN; ++i) win[i] = (float) (.5 - .5 * std::cos (2 * kPi * i / kN)); }
+    Hearing() { eng.dry = true; eng.prepare (kRate); for (int i = 0; i < kN; ++i) win[i] = (float) (.5 - .5 * std::cos (2 * kPi * i / kN)); }
     // pad: kPadFlat numbers. out: loudness dB, brightness (log2 Hz), length (log2 s), low end dB, attack dB, noisiness 0 to 1, harshness dB, peak, then the picture in dB
     void hear (const float* pad, float vel, float* out) {
         auto& p = eng.pad[kAudition].back(); p.read (pad); eng.pad[kAudition].publish(); eng.prepare (kRate, false); eng.audition (vel);

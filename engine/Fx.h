@@ -7,7 +7,8 @@
 //   Crush     Bits: a retro sampler's converters, as in swiezo. Codec: only the loudest bins of each frame survive
 //   Squash    after Airwindows Pop2, with left and right sharing one gain
 //   Donut     after Airwindows Donut: a low-pass moved by the drum's own loudness
-//   Tank      swiezo's spring reverb: three springs computed side by side
+//   Spring    swiezo's spring reverb with all its controls. Tank is the plain one that projects from before version 5 share
+//   Room      the Space effect
 //
 // Airwindows is by Chris Johnson, MIT license. swiezo is by the owner of this repository.
 #pragma once
@@ -29,9 +30,9 @@ struct Shaper {
 
 struct Ring {
     double ph = 0; float e[2] {}, dc[2] {}, mix = 0;
-    void run (float* L, float* R, int n, float hz, float amt, float sr) {
-        if (amt < .003f && mix < 1e-3f) { mix = 0; return; } const float st = (amt - mix) / n, inc = std::min (.45f, hz / sr), up = 1 - std::exp (-1 / (.002f * sr)), dn = 1 - std::exp (-1 / (.08f * sr)), ad = 1 - std::exp (-6.2831853f * 12 / sr); float* io[2] = { L, R };
-        for (int j = 0; j < n; ++j) { mix += st; ph += inc; if (ph >= 1) ph -= 1; const float s0 = sinTurn (ph), c = s0 * 1.9f / std::sqrt (1 + 2.2f * s0 * s0); for (int k = 0; k < 2; ++k) { const float x = io[k][j], ax = std::abs (x); e[k] += (ax - e[k]) * (ax > e[k] ? up : dn); const float ac = std::abs (c) + .0004f, geo = std::sqrt (ax * ac) * std::sqrt (e[k] + 1e-6f) * (x * c >= 0 ? 1.f : -1.f), y = (x * c + (geo - x * c) * .3f) * 1.25f; dc[k] += (y - dc[k]) * ad; io[k][j] = x + (y - dc[k] - x) * mix; } }
+    void run (float* L, float* R, int n, float hz, float amt, float sr, float edge = .5f) {
+        if (amt < .003f && mix < 1e-3f) { mix = 0; return; } const float st = (amt - mix) / n, inc = std::min (.45f, hz / sr), up = 1 - std::exp (-1 / (.002f * sr)), dn = 1 - std::exp (-1 / (.08f * sr)), ad = 1 - std::exp (-6.2831853f * 12 / sr); float* io[2] = { L, R }; const bool pl = std::abs (edge - .5f) < .002f; const float D = pl ? 2.2f : 2.2f * std::exp2 ((edge - .5f) * 9), cg = pl ? 1.9f : 1.0621f * std::sqrt (1 + D);
+        for (int j = 0; j < n; ++j) { mix += st; ph += inc; if (ph >= 1) ph -= 1; const float s0 = sinTurn (ph), c = s0 * cg / std::sqrt (1 + D * s0 * s0); for (int k = 0; k < 2; ++k) { const float x = io[k][j], ax = std::abs (x); e[k] += (ax - e[k]) * (ax > e[k] ? up : dn); const float ac = std::abs (c) + .0004f, geo = std::sqrt (ax * ac) * std::sqrt (e[k] + 1e-6f) * (x * c >= 0 ? 1.f : -1.f), y = (x * c + (geo - x * c) * .3f) * 1.25f; dc[k] += (y - dc[k]) * ad; io[k][j] = x + (y - dc[k] - x) * mix; } }
     }
 };
 
@@ -71,10 +72,10 @@ struct Drive {
 
 struct Bits { // sample rate and word length fall together
     struct Ch { float cyc = 1, p0 = 0, p1 = 0, a[4] {}; } c[2]; float mix = 0;
-    void run (float* L, float* R, int n, float amt, float sr) {
-        if (amt < .003f && mix < 1e-3f) { mix = 0; return; } const float rate = std::min (sr, 26000 * std::exp2 (-std::pow (amt, .8f) * 4.1f)), step = rate / sr, bits = 12 - 9 * amt, lv = std::exp2 (bits - 1), lsb = 1 / lv, mu = 6.f, ln = std::log1p (mu), cut = 1 - std::exp (-6.2831853f * std::min (.45f * sr, rate * .55f) / sr), w1 = std::min (1.f, amt * 12), dm = (w1 - mix) / n; float* io[2] = { L, R };
+    void run (float* L, float* R, int n, float amt, float sr, const float* d) { // d: rate, bits, smoothing
+        if (amt < .003f && mix < 1e-3f) { mix = 0; return; } const float rate = std::min (sr, 26000 * std::exp2 (-std::pow (amt, .8f) * 4.1f + (d[0] - .5f) * 5)), step = rate / sr, bits = std::max (1.3f, std::min (15.f, 12 - 9 * amt + (d[1] - .5f) * 10)), lv = std::exp2 (bits - 1), lsb = 1 / lv, mu = 6.f, ln = std::log1p (mu), cut0 = 1 - std::exp (-6.2831853f * std::min (.45f * sr, rate * .55f) / sr), cut = d[2] < .5f ? mixf (1.f, cut0, d[2] * 2) : cut0, w1 = std::min (1.f, amt * 12), dm = (w1 - mix) / n, sm = d[2] > .5f ? std::exp2 ((.5f - d[2]) * 9) : 1; float* io[2] = { L, R };
         for (int j = 0; j < n; ++j) { mix += dm; for (int k = 0; k < 2; ++k) { Ch& C = c[k]; const float dry = io[k][j]; C.a[0] += (dry - C.a[0]) * cut; C.a[1] += (C.a[0] - C.a[1]) * cut; C.cyc += step; if (C.cyc >= 1) { C.cyc -= std::floor (C.cyc); C.p1 = C.p0; const float v = std::max (-1.f, std::min (1.f, C.a[1] * .8f)), u = std::copysign (std::log1p (mu * std::abs (v)) / ln, v), q = std::round (u * lv) * lsb; C.p0 = std::copysign ((std::exp (std::abs (q) * ln) - 1) / mu, q) * (1.25f + .6f * amt); }
-                const float y = C.p1 + (C.p0 - C.p1) * std::min (1.f, C.cyc * 3); C.a[2] += (y - C.a[2]) * (.5f + .5f * cut); io[k][j] = dry + (C.a[2] - dry) * mix; } }
+                const float y = C.p1 + (C.p0 - C.p1) * std::min (1.f, C.cyc * 3); C.a[2] += (y - C.a[2]) * (.5f + .5f * cut) * sm; io[k][j] = dry + (C.a[2] - dry) * mix; } }
     }
 };
 
@@ -86,32 +87,32 @@ struct FrameFft { // radix 2, tables made once
 struct Codec {
     static constexpr int N = 512, H = 256; float in[2][N] {}, ola[2][N] {}, out[2][H] {}, hr[N] {}, hi[N] {}; int at = 0; bool on = false, held = false; double since = 0; float mix = 0; Rng rng;
     // left and right go through one transform together, as its real and imaginary part
-    void frame (float amt) {
+    void frame (float amt, const float* d) { // d: detail, stutter, range
         const auto& F = FrameFft::get(); float re[N], im[N]; for (int i = 0; i < N; ++i) { const float w = F.win[i * 2]; re[i] = in[0][i] * w; im[i] = in[1][i] * w; }
-        if (held && rng.uni() < amt * .55f) { for (int i = 0; i < N; ++i) { re[i] = hr[i] *= .82f; im[i] = hi[i] *= .82f; } }
-        else { F.run (re, im, N, false); float m[H + 1], o[H + 1]; for (int k = 0; k <= H; ++k) { const int q = (N - k) & (N - 1); const float a = (re[k] * re[k] + im[k] * im[k] + re[q] * re[q] + im[q] * im[q]); m[k] = o[k] = a * std::sqrt (k + 1.f); } const int keep = std::max (2, (int) (46 * std::exp2 (-amt * 4.4f))); std::nth_element (o, o + keep, o + H + 1, [] (float a, float b) { return a > b; }); const float th = o[keep];
-            for (int k = 0; k <= H; ++k) { const int q = (N - k) & (N - 1); float g = 0; if (m[k] > th) { const float a = std::sqrt (re[k] * re[k] + im[k] * im[k] + re[q] * re[q] + im[q] * im[q]) + 1e-12f; g = std::exp2 (std::round (std::log2 (a))) / a; } re[k] *= g; im[k] *= g; if (q != k) { re[q] *= g; im[q] *= g; } } std::memcpy (hr, re, sizeof hr); std::memcpy (hi, im, sizeof hi); held = true; }
+        if (held && rng.uni() < std::max (0.f, std::min (.97f, amt * .55f + (d[1] - .5f) * 1.2f))) { for (int i = 0; i < N; ++i) { re[i] = hr[i] *= .82f; im[i] = hi[i] *= .82f; } }
+        else { F.run (re, im, N, false); float m[H + 1], o[H + 1]; for (int k = 0; k <= H; ++k) { const int q = (N - k) & (N - 1); const float a = (re[k] * re[k] + im[k] * im[k] + re[q] * re[q] + im[q] * im[q]); m[k] = o[k] = a * std::sqrt (k + 1.f); } const int keep = std::max (2, (int) std::min (200.f, 46 * std::exp2 (-amt * 4.4f + (d[0] - .5f) * 6))); std::nth_element (o, o + keep, o + H + 1, [] (float a, float b) { return a > b; }); const float th = o[keep]; const int top = d[2] < .5f ? std::max (3, (int) (H * std::exp2 ((d[2] - .5f) * 11))) : H, bot = d[2] > .5f ? (int) ((d[2] - .5f) * 90) : 0;
+            for (int k = 0; k <= H; ++k) { const int q = (N - k) & (N - 1); float g = 0; if (m[k] > th && k <= top && k >= bot) { const float a = std::sqrt (re[k] * re[k] + im[k] * im[k] + re[q] * re[q] + im[q] * im[q]) + 1e-12f; g = std::exp2 (std::round (std::log2 (a))) / a; } re[k] *= g; im[k] *= g; if (q != k) { re[q] *= g; im[q] *= g; } } std::memcpy (hr, re, sizeof hr); std::memcpy (hi, im, sizeof hi); held = true; }
         F.run (re, im, N, true); for (int i = 0; i < N; ++i) { const float w = F.win[i * 2] / N; ola[0][i] += re[i] * w; ola[1][i] += im[i] * w; } for (int c = 0; c < 2; ++c) { std::memcpy (out[c], ola[c], sizeof out[c]); std::memmove (ola[c], ola[c] + H, sizeof (float) * H); std::memset (ola[c] + H, 0, sizeof (float) * H); std::memmove (in[c], in[c] + H, sizeof (float) * H); }
     }
-    void run (float* L, float* R, int n, float amt, double t, double dt) {
+    void run (float* L, float* R, int n, float amt, double t, double dt, const float* d, float dryWet) {
         if (amt < .003f) { if (on) *this = Codec(); return; } if (! on) { on = true; rng.seed (77); } const float hide = (float) (H * 2 * dt);
-        for (int j = 0; j < n; ++j) { const float tt = (float) (t + j * dt), fade = clamp01 ((tt - hide) / .006f), feed = clamp01 ((tt - .0025f) / .004f); in[0][H + at] = L[j] * feed; in[1][H + at] = R[j] * feed; const float a = out[0][at], b = out[1][at]; L[j] = L[j] * (1 - fade) + a * fade * (1.1f + .3f * amt); R[j] = R[j] * (1 - fade) + b * fade * (1.1f + .3f * amt); if (++at >= H) { at = 0; frame (amt); } }
+        for (int j = 0; j < n; ++j) { const float tt = (float) (t + j * dt), fade = clamp01 ((tt - hide) / .006f) * dryWet, feed = clamp01 ((tt - .0025f) / .004f); in[0][H + at] = L[j] * feed; in[1][H + at] = R[j] * feed; const float a = out[0][at], b = out[1][at]; L[j] = L[j] * (1 - fade) + a * fade * (1.1f + .3f * amt); R[j] = R[j] * (1 - fade) + b * fade * (1.1f + .3f * amt); if (++at >= H) { at = 0; frame (amt, d); } }
     }
 };
 
 struct Squash {
     double sp[2] { 1000, 1000 }, co[2] { 1, 1 }; bool flip = false, on = false; SoftClip clip[2]; float mix = 0;
     static float makeup (float a) { static const float T[9] = { /*S0*/ 0.3f, -0.2f, 0.2f, 1.3f, 2.3f, 3.3f, 4.5f, 5.5f, 6.1f /*S1*/ }; const float x = a * 8; const int i = std::min (7, (int) x); return std::pow (10.f, mixf (T[i], T[i + 1], x - i) / 20); }
-    void run (float* L, float* R, int n, float amt, double sr) {
-        if (amt < .003f && mix < 1e-3f) { if (on) *this = Squash(); return; } on = true; const double os = sr / 44100, A = amt * .92, th = 1 - (1 - (1 - A) * (1 - A)) * .9, at = (std::pow (.34, 4) * 100000 + 10) * os, rl = (std::pow (.3, 5) * 2000000 + 20) * os, pre = 1 / th, mk = std::sqrt (1 / th) * makeup (amt); const float w1 = std::min (1.f, amt * 10), dm = (w1 - mix) / n;
-        for (int j = 0; j < n; ++j) { mix += dm; const double l = L[j] * pre, r = R[j] * pre, x = std::max (std::abs (l), std::abs (r)); double& s = sp[flip], &c = co[flip]; if (x > th) { const double v = th / x, a = std::sqrt (std::abs (s)); c = (c * (a - 1) + std::max (v, th)) / a; s = std::min (rl * 4, (s * (s - 1) + rl) / s); } else { c = (c * (s * s - 1) + 1) / (s * s); s = (s * (s - 1) + at) / s; } s = std::max (1.5, s); const double g = c * c * mk; flip = ! flip; const float y0 = (float) (clip[0] (l * g * .7) * 1.43), y1 = (float) (clip[1] (r * g * .7) * 1.43); L[j] += (y0 - L[j]) * mix; R[j] += (y1 - R[j]) * mix; }
+    void run (float* L, float* R, int n, float amt, double sr, float fast = .5f, float slow = 1) { // slow: how long it holds on, 1 is as good as forever
+        if (amt < .003f && mix < 1e-3f) { if (on) *this = Squash(); return; } on = true; const double os = sr / 44100, A = amt * .92, th = 1 - (1 - (1 - A) * (1 - A)) * .9, at = (std::pow (.34, 4) * 100000 + 10) * os, rl = (std::pow (.3, 5) * 2000000 + 20) * os * (fast == .5f ? 1 : std::exp2 ((fast - .5f) * 6)), pre = 1 / th, mk = std::sqrt (1 / th) * makeup (amt); const float w1 = std::min (1.f, amt * 10), dm = (w1 - mix) / n;
+        const double leak = slow > .995f ? 0 : 1 / (.006 * std::exp2 (8. * slow) * sr); for (int j = 0; j < n; ++j) { mix += dm; const double l = L[j] * pre, r = R[j] * pre, x = std::max (std::abs (l), std::abs (r)); double& s = sp[flip], &c = co[flip]; if (x > th) { const double v = th / x, a = std::sqrt (std::abs (s)); c = (c * (a - 1) + std::max (v, th)) / a; s = std::min (rl * 4, (s * (s - 1) + rl) / s); } else { c = (c * (s * s - 1) + 1) / (s * s); s = (s * (s - 1) + at) / s; } s = std::max (1.5, s); if (leak > 0) c += (1 - c) * leak; const double g = c * c * mk; flip = ! flip; const float y0 = (float) (clip[0] (l * g * .7) * 1.43), y1 = (float) (clip[1] (r * g * .7) * 1.43); L[j] += (y0 - L[j]) * mix; R[j] += (y1 - R[j]) * mix; }
     }
 };
 
 struct Donut {
     double lo[2] {}, ba[2] {}, bz[5] { 0, 0, 0, 0, 1 }, mn = 0, f = 0; bool on = false; // C, B, A, now, clock
-    void run (float* L, float* R, int n, float cut, float res, float open, double sr) { // cut: 0 open .. 1 closed
-        const double os = sr / 44100, bR = std::pow (1 - .62, 6) / os * 3, sR = std::pow (1 - .5, 6) / os * .5, C = 1 - cut * .97, fq = std::pow (C, os + 1) * 1.225, mvF = open * 1.15, q = std::max (.02, std::pow (1 - res * .93, 2)); if (! on) { on = true; f = fq; lo[0] = lo[1] = ba[0] = ba[1] = mn = 0; bz[0] = bz[1] = bz[2] = bz[3] = 0; bz[4] = 1; }
+    void run (float* L, float* R, int n, float cut, float res, float open, double sr, float slow = .5f) { // cut: 0 open .. 1 closed
+        const double os = sr / 44100, bR = std::pow (1 - .62, 6) / os * 3, sR = std::pow (1 - .5, 6) / os * .5 * (slow == .5f ? 1 : std::exp2 ((.5f - slow) * 8)), C = 1 - cut * .97, fq = std::pow (C, os + 1) * 1.225, mvF = open * 1.15, q = std::max (.02, std::pow (1 - res * .93, 2)); if (! on) { on = true; f = fq; lo[0] = lo[1] = ba[0] = ba[1] = mn = 0; bz[0] = bz[1] = bz[2] = bz[3] = 0; bz[4] = 1; }
         const double df = (fq - f) / n, mk = (1 + cut * (1.9 - 1.1 * open)) / std::pow (q, .32); float* io[2] = { L, R };
         for (int j = 0; j < n; ++j) { f += df; mn = std::max (mn - sR, (double) std::max (std::abs (L[j]), std::abs (R[j]))); bz[4] += bR; bz[3] += mn * bR; if (bz[4] > 1) { bz[4] -= 1; bz[0] = bz[1]; bz[1] = bz[2]; bz[2] = bz[3]; bz[3] = 0; } const double u = bz[4], cb = bz[0] * (1 - u) + bz[1] * u, bA = bz[1] * (1 - u) + bz[2] * u, env = (bz[1] + cb * (1 - u) + bA * u) * .5; const double mf = std::min (1.2, std::max (.004 / os, f + env * mvF)), mr = std::max (.02, std::min (1., q));
             for (int c = 0; c < 2; ++c) { lo[c] += mf * ba[c]; ba[c] += mf * (mr * io[c][j] - lo[c] - mr * ba[c]); ba[c] = std::max (-8., std::min (8., ba[c])); lo[c] = std::max (-8., std::min (8., lo[c])); io[c][j] = (float) ((lo[c] - std::sin (ba[c] * .5)) * mk); } }
@@ -134,5 +135,64 @@ struct Tank { // three springs, each a chain of stretched all-passes inside a lo
     }
 };
 
-struct DrumFx { Shaper shape; Ring ring; Drive drive; Bits bits; Codec codec; Squash squash; Donut donut; };
+// The settings behind each effect, for every drum. In the middle, or wherever kDeepDef says, they change nothing. The order must match DEEP in ui/model.js
+enum Deep { D_RING_DROP, D_RING_EDGE, D_RING_LOW, D_DRV_PUSH, D_DRV_TONE, D_DRV_LOW, D_DRV_MIX, D_CR_A, D_CR_B, D_CR_C, D_CR_LOW, D_CR_MIX, D_SQ_ATT, D_SQ_REL, D_SQ_LOW, D_SQ_MIX, D_FL_FOLLOW, D_FL_TIME, D_FL_SLOPE,
+    D_EC_REP, D_EC_TONE, D_EC_CUT, D_EC_WIDTH, D_EC_WANDER, D_EC_SHIFT, D_RM_SIZE, D_RM_DECAY, D_RM_PRE, D_RM_TONE, D_RM_CUT, D_RM_WIDTH, D_RM_MOVE, D_SG_DECAY, D_SG_TENSION, D_SG_LENGTH, D_SG_DRIP, D_SG_TONE, D_SG_DRIVE, D_SG_WIDTH, D_SG_COUNT, kDeep };
+constexpr float kDeepDef[kDeep] = { .5f, .5f, 0, .5f, .5f, 0, 1, .5f, .5f, .5f, 0, 1, .5f, 1, 0, 1, .5f, .5f, 1, .5f, .5f, .5f, 1, 0, .5f, .35f, .35f, 0, .55f, .4f, .8f, .15f, .45f, .35f, .6f, .6f, .5f, .25f, .7f, .5f };
+
+// The Spring effect: swiezo's tank with all its controls, one for each drum that wants it.
+// A sound runs through a long chain of stretched all-passes, which let low tones through first and hold back the ones near the top: the chirp.
+// Then it bounces back and forth, and each round chirps some more.
+struct SpringCtl { float decay = .5f, tension = .4f, length = .55f, drip = .55f, tone = .5f, drive = .2f, width = .7f, count = 1; }; // all 0 to 1. count: one, two or three springs
+struct Spring {
+    static constexpr int S = 128, MK = 40, HF = 48; std::vector<float> ap, hf, lA, lB; int K = 9, st = 88, pos = 0, w = 0, cap = 0; float a = .6f, len[4] {}, fb[4] {}, fbH[4] {}, lp[4] {}, lpH[4] {}, pl[4] {}, pr[4] {}; float ph = 0, hp1 = 0, hp2 = 0, in1 = 0, in2 = 0, e = 0, g = 0, gT = 1, al = .3f, ah = .5f, ai = .3f, dg = 1, dc = 1, hIn = .3f, hOut = .22f; double sr = 48000; bool on = false; FastNoise nz; struct Peak { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0; float run (float x) { const float y = b0 * x + x1; x1 = b1 * x - a1 * y + x2; x2 = b2 * x - a2 * y; return y; } } pkL, pkR; int wantK = 9, wantS = 88;
+    void prepare (double s) { sr = s; ap.assign ((size_t) (S * MK * 4), 0); hf.assign (HF * 4, 0); cap = 1; while (cap < s * .16) cap <<= 1; lA.assign ((size_t) cap * 4, 0); lB.assign ((size_t) cap * 4, 0); for (auto& l : len) l = 0; clear(); }
+    void clear() { std::fill (ap.begin(), ap.end(), 0.f); std::fill (hf.begin(), hf.end(), 0.f); std::fill (lA.begin(), lA.end(), 0.f); std::fill (lB.begin(), lB.end(), 0.f); for (int i = 0; i < 4; ++i) lp[i] = lpH[i] = 0; pkL = pkR = Peak(); pos = w = 0; on = false; e = hp1 = hp2 = in1 = in2 = 0; g = 1; ph = 0; }
+    static float decaySec (float x) { return .5f * std::exp2 (4.32f * x); } // half a second to ten
+    void set (const SpringCtl& c, int n) { // once per block
+        const float s = (float) sr; wantK = std::max (2, std::min (MK, (int) std::lround ((15.5f - 10 * c.tension) * s / 44100))); wantS = std::max (24, std::min (S, 4 * (int) std::lround ((46 + 80 * c.drip) / 4))); if (wantK == K && wantS == st) gT = 1; else { gT = 0; if (g < .02f || ! on) { K = wantK; st = wantS; pos = 0; std::fill (ap.begin(), ap.end(), 0.f); gT = 1; } } a = .5f + .22f * c.drip;
+        const float hz = 1500 * std::exp2 (2.4f * c.tone), rt = decaySec (c.decay); static const float det[3] = { 1, 1.071f, .932f }, pan[3] = { -1, .15f, 1 }; const int cnt = 1 + (int) std::lround (std::min (1.f, std::max (0.f, c.count)) * 2); const float nrm = 1 / std::sqrt ((float) cnt);
+        for (int i = 0; i < 4; ++i) { const bool u = i < cnt; const float sec = (.026f + .075f * c.length) * det[i % 3], to = sec * s; len[i] = len[i] <= 0 || ! on ? to : len[i] + (to - len[i]) * std::min (1.f, n / (.09f * s)); fb[i] = u ? std::pow (10.f, -3 * sec / rt) : 0; fbH[i] = u ? std::pow (10.f, -3 * sec * .5f / (rt * .6f)) : 0; const float p = cnt == 1 ? 0 : pan[i % 3] * c.width; pl[i] = u ? (1 - p) * .5f * nrm : 0; pr[i] = u ? (1 + p) * .5f * nrm : 0; }
+        al = 1 - std::exp (-6.2831853f * hz / s); ah = 1 - std::exp (-6.2831853f * std::min (hz * 2, s * .45f) / s); ai = 1 - std::exp (-6.2831853f * std::min (hz * 1.4f, s * .45f) / s); dg = 1 + c.drive * 7; dc = 1 / std::sqrt (dg); hIn = .16f + .3f * c.drip; hOut = .1f + .3f * c.drip;
+        const float w0 = 6.2831853f * hz * .45f / s, A = 1.189f, q = std::sin (w0) / 1.6f, cs = std::cos (w0), n0 = 1 / (1 + q / A); for (auto* k : { &pkL, &pkR }) { k->b0 = (1 + q * A) * n0; k->b1 = -2 * cs * n0; k->b2 = (1 - q * A) * n0; k->a1 = -2 * cs * n0; k->a2 = (1 - q / A) * n0; } }
+    void run (float x, float& l, float& r) {
+        const float nv = nz(); x += nv * 1e-15f; hp1 += (x - hp1) * (float) (6.2831853 * 90 / sr); x -= hp1; hp2 += (x - hp2) * (float) (6.2831853 * 90 / sr); x -= hp2; in1 += (x - in1) * ai; in2 += (in1 - in2) * ai; x = in2 * dg + 1e-15f; x = x / std::sqrt (1 + x * x) * dc; ph += (float) (.37 / sr); if (ph >= 1) ph -= 1; const float md = sinTurn (ph) * .0004f * (float) sr + nv * .3f; g += (gT - g) * (float) (1 / (.004 * sr));
+        alignas (16) float ta[4], tb[4]; const int m = cap - 1; for (int i = 0; i < 4; ++i) { const float d = len[i] + md; const int q = (int) d; const float f = d - q; const float* b = lA.data(); ta[i] = b[((w - q) & m) * 4 + i] * (1 - f) + b[((w - q - 1) & m) * 4 + i] * f; const float d2 = len[i] * .43f; const int q2 = (int) d2; const float f2 = d2 - q2; const float* c = lB.data(); tb[i] = c[((w - q2) & m) * 4 + i] * (1 - f2) + c[((w - q2 - 1) & m) * 4 + i] * f2; }
+        const F4 A (a), X (x), FB = F4::load (fb); F4 u = X + FB * F4::load (ta); float* s = ap.data() + pos * 4; for (int k = 0; k < st; ++k, s += MK * 4) { const F4 o = F4::load (s), nw = u - A * o; u = A * nw + o; nw.store (s); } u = u * F4 (g);
+        F4 z = F4::load (lp); z = z + (u - z) * F4 (al); z.store (lp); z.store (lA.data() + ((w + 1) & m) * 4); const F4 AH (-.62f); F4 h = X * F4 (hIn) + F4::load (fbH) * F4::load (tb); float* t = hf.data(); for (int k = 0; k < HF; ++k, t += 4) { const F4 y = AH * h + F4::load (t); (h - AH * y).store (t); h = y; }
+        F4 zh = F4::load (lpH); zh = zh + (h - zh) * F4 (ah); zh.store (lpH); zh.store (lB.data() + ((w + 1) & m) * 4); w = (w + 1) & m; pos = pos + 1 >= K ? 0 : pos + 1; const F4 o = z + zh * F4 (hOut); l = pkL.run (vsum (o * F4::load (pl))) * 1.6f; r = pkR.run (vsum (o * F4::load (pr))) * 1.6f; e = std::max (std::abs (l) + std::abs (r), e * .9999f);
+    }
+};
+
+// The Space effect: one room for one drum. Early reflections, four diffusers and eight delay lines that feed each other
+struct Room {
+    std::vector<float> pre, ap[4], ln; int cap = 0, capP = 0, w = 0, wp = 0, wa[4] {}, la[4] {}; float len[8] {}, g[8] {}, lp[8] {}, hpL = 0, hpR = 0, e = 0, lfo = 0, preT = 0; double sr = 48000; bool on = false;
+    void prepare (double s) { sr = s; cap = 1; while (cap < s * .142) cap <<= 1; capP = 1; while (capP < s * .26) capP <<= 1; ln.assign ((size_t) cap * 8, 0); pre.assign ((size_t) capP, 0); for (int k = 0; k < 4; ++k) ap[k].assign ((size_t) (s * .019) + 4, 0); for (auto& l : len) l = 0; clear(); }
+    void clear() { std::fill (ln.begin(), ln.end(), 0.f); std::fill (pre.begin(), pre.end(), 0.f); for (int k = 0; k < 4; ++k) { std::fill (ap[k].begin(), ap[k].end(), 0.f); wa[k] = 0; } for (auto& x : lp) x = 0; hpL = hpR = e = 0; w = wp = 0; on = false; }
+    static float decaySec (float x) { return .15f * std::exp2 (6.4f * x); }  // 0.15 to 12.7 s
+    static float scaleOf (float x) { return .16f * std::exp2 (3.45f * x); } // a cupboard to a cathedral
+    // in: two channels, added to. d: the settings from D_RM_SIZE on
+    void run (const float* L, const float* R, float gain, const float* d, float* oL, float* oR, int n) {
+        static const float base[8] = { .0297f, .0371f, .0411f, .0437f, .0533f, .0599f, .0671f, .0733f }, dif[4] = { .0047f, .0073f, .0109f, .0031f }, tap[6] = { .0071f, .0113f, .0173f, .0229f, .0311f, .0397f }, tg[6] = { .8f, -.7f, .55f, -.45f, .35f, .3f };
+        const float s = (float) sr, sc = scaleOf (d[0]), rt = decaySec (d[1]), pd = d[2] * d[2] * .2f * s, damp = 1 - std::exp (-6.2831853f * std::min (s * .45f, 1100 * std::exp2 (3.8f * d[3])) / s), hc = 1 - std::exp (-6.2831853f * 18 * std::exp2 (5.4f * d[4]) / s), wd = d[5] * 1.2f, mv = d[6] * d[6] * .0011f * s, k0 = std::min (1.f, n / (.06f * s)); const bool jump = ! on || len[0] <= 0;
+        for (int k = 0; k < 8; ++k) { const float to = base[k] * sc * s; len[k] = jump ? to : len[k] + (to - len[k]) * k0; g[k] = std::pow (10.f, -3 * base[k] * sc / rt); } for (int k = 0; k < 4; ++k) la[k] = std::max (8, std::min ((int) ap[k].size() - 1, (int) (dif[k] * std::sqrt (sc) * s * 1.3f))); if (jump) preT = pd; const float ts = std::min (1.f, sc) * s;
+        const float nrm = 1.35f * std::pow (std::max (.02f, rt / (.05f * sc)), -.34f), early = .42f * std::exp (-rt * .25f); on = true; const int m = cap - 1, mp = capP - 1;
+        for (int j = 0; j < n; ++j) {
+            const float mid = (L[j] + R[j]) * .5f * gain, sd = (L[j] - R[j]) * .5f * gain; pre[(size_t) wp] = mid; preT += (pd - preT) * .0004f; const int p0 = (int) preT; float x = pre[(size_t) ((wp - p0) & mp)], eL = 0, eR = 0; for (int k = 0; k < 6; ++k) (k & 1 ? eR : eL) += pre[(size_t) ((wp - p0 - 1 - (int) (tap[k] * ts)) & mp)] * tg[k]; wp = (wp + 1) & mp;
+            for (int k = 0; k < 4; ++k) { auto& b = ap[k]; const int c = (int) b.size(); int q = wa[k] - la[k]; if (q < 0) q += c; const float o = b[(size_t) q], u = x - .62f * o; b[(size_t) wa[k]] = u; if (++wa[k] >= c) wa[k] = 0; x = o + .62f * u; }
+            lfo += .62f / s; if (lfo >= 1) lfo -= 1; const float m1 = sinTurn (lfo) * mv, m2 = sinTurn (lfo * 1 + .31f) * mv; float t[8], sum = 0; for (int k = 0; k < 8; ++k) { const float a = std::max (2.f, len[k] + (k & 1 ? m1 : -m2) + mv); const int q = (int) a; const float f = a - q, *b = ln.data(); t[k] = b[((w - q) & m) * 8 + k] * (1 - f) + b[((w - q - 1) & m) * 8 + k] * f; sum += t[k]; } sum *= .25f;
+            float* o = ln.data() + (size_t) w * 8; for (int k = 0; k < 8; ++k) { lp[k] += ((t[k] - sum) * g[k] - lp[k]) * damp; o[(k + 3) & 7] = lp[k] + x * (k & 1 ? -.35f : .35f) + sd * (k & 2 ? .2f : -.2f); } w = (w + 1) & m;
+            float a = (t[0] - t[2] + t[4] - t[6]) * .5f * nrm + eL * early, b = (t[1] - t[3] + t[5] - t[7]) * .5f * nrm + eR * early; hpL += (a - hpL) * hc; hpR += (b - hpR) * hc; a -= hpL; b -= hpR; const float mm = (a + b) * .5f, ss = (a - b) * .5f * wd; oL[j] = mm + ss; oR[j] = mm - ss; e = std::max (std::abs (oL[j]) + std::abs (oR[j]), e * .9999f); }
+    }
+};
+
+// what is kept of the sound around an effect: its lows, a tilt of its tone, and how much of the effect is mixed in
+struct Around {
+    float dl[2] {}, wl[2] {}, d2[2] {}, w2[2] {}, t[2] {}, p[2] {}, q[2] {}; float keepL[32], keepR[32];
+    static void tilt (float* L, float* R, int n, float* z, float x, double dt, bool undo) { const float a = 1 - (float) std::exp (-2 * kPi * 1100 * dt), db = (x - .5f) * (undo ? -22.f : 22.f), hi = std::pow (10.f, db / 40), lo = 1 / hi; float* io[2] = { L, R }; for (int c = 0; c < 2; ++c) for (int j = 0; j < n; ++j) { z[c] += (io[c][j] - z[c]) * a; io[c][j] = z[c] * lo + (io[c][j] - z[c]) * hi; } }
+    bool before (float* L, float* R, int n, float low, float mix) { const bool need = low > .01f || mix < .99f; if (need) { std::memcpy (keepL, L, sizeof (float) * (size_t) n); std::memcpy (keepR, R, sizeof (float) * (size_t) n); } return need; }
+    void after (float* L, float* R, int n, float low, float mix, double dt) { float* io[2] = { L, R }; const float* k[2] = { keepL, keepR }; const float a = low > .01f ? 1 - (float) std::exp (-2 * kPi * 45 * std::exp2 (low * 3.6f) * dt) : 0; for (int c = 0; c < 2; ++c) for (int j = 0; j < n; ++j) { float y = io[c][j]; const float x = k[c][j]; if (a > 0) { dl[c] += (x - dl[c]) * a; d2[c] += (dl[c] - d2[c]) * a; wl[c] += (y - wl[c]) * a; w2[c] += (wl[c] - w2[c]) * a; y += d2[c] - w2[c]; } io[c][j] = x + (y - x) * mix; } }
+};
+
+struct DrumFx { Shaper shape; Ring ring; Drive drive; Bits bits; Codec codec; Squash squash; Donut donut; Around ar[4]; };
 } // namespace cip

@@ -33,9 +33,9 @@ API void ck_process (int n, int playing, double ppq, double bpm) { for (int i = 
 API double ck_beat() { return E->beatNow(); }
 API double ck_time() { return E->timeNow(); }
 API int ck_pop() { cip::HitInfo h; if (! E->popHit (h)) return 0; float* f = info; *f++ = (float) h.pad; *f++ = h.vel; *f++ = h.x; *f++ = h.y; *f++ = h.dur; *f++ = h.fromX; *f++ = h.fromY; *f++ = h.n; std::memcpy (f, &h.s, sizeof h.s); f[cip::kSnd] = h.semis; f[cip::kSnd + 1] = h.flt; f[cip::kSnd + 2] = h.res; std::memcpy (f + cip::kSnd + 3, h.fx, sizeof h.fx); return 1; }
-API void ck_meters() { for (int i = 0; i < cip::kPads; ++i) info[i] = E->meter[i]; info[16] = E->peakL; info[17] = E->peakR; info[18] = E->wheelNow; for (int i = 0; i < cip::kPads; ++i) info[19 + i] = E->pressNow[i]; }
+API void ck_meters() { for (int i = 0; i < cip::kPads; ++i) info[i] = E->meter[i]; info[16] = E->peakL; info[17] = E->peakR; info[18] = E->wheelNow; for (int i = 0; i < cip::kPads; ++i) info[19 + i] = E->pressNow[i]; for (int i = 0; i < cip::kPads; ++i) { info[35 + i] = E->springNow[i]; info[51 + i] = E->roomNow[i]; } }
 // one hit of the sound in in_, without kit effects
-API float* ck_render (float sr, int n, float vel) { if (! O) O = new cip::Engine(); O->prepare (sr); O->dry = true; O->pad[cip::kAudition].back().read (in_); O->pad[cip::kAudition].publish(); O->audition (vel); big.assign ((size_t) n, 0); std::vector<float> r ((size_t) n); float* o[2] = { big.data(), r.data() }; O->process (o, 1, n, {}); for (int i = 0; i < n; ++i) big[(size_t) i] = .5f * (big[(size_t) i] + r[(size_t) i]); return big.data(); }
+API float* ck_render (float sr, int n, float vel) { if (! O) O = new cip::Engine(); O->dry = true; O->prepare (sr); O->pad[cip::kAudition].back().read (in_); O->pad[cip::kAudition].publish(); O->audition (vel); big.assign ((size_t) n, 0); std::vector<float> r ((size_t) n); float* o[2] = { big.data(), r.data() }; O->process (o, 1, n, {}); for (int i = 0; i < n; ++i) big[(size_t) i] = .5f * (big[(size_t) i] + r[(size_t) i]); return big.data(); }
 // what one hit of the drum in in_ sounds like, see Hear.h
 API float* ck_ear (float vel) { static cip::Hearing* h = nullptr; if (! h) h = new cip::Hearing(); h->hear (in_, vel, info); return info; }
 // sample import: audio in, 80 numbers out (see Match.h)

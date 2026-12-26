@@ -8,11 +8,12 @@
 //   Breath    noise that gusts and darkens
 //   Foil      noise rung through a small thin object
 //   Digital   a shift-register noise chip whose clock slows down
+//   Beads     a shaker: beads hit the inside of one shell at random, so they all share its tone (after Perry Cook's PhISEM)
 #pragma once
 #include "Core.h"
 
 namespace cip {
-enum TexKind { TX_HISS, TX_WIRES, TX_DUST, TX_GLASS, TX_BUBBLES, TX_BREATH, TX_FOIL, TX_DIGITAL, kTex };
+enum TexKind { TX_HISS, TX_WIRES, TX_DUST, TX_GLASS, TX_BUBBLES, TX_BREATH, TX_FOIL, TX_DIGITAL, TX_BEADS, kTex };
 
 struct TexCtl { float at = .5f, ch = .5f, mv = 0, hz = 200, hard = .85f, seed = 0; double dt = 1 / 48000.; }; // tone, character, movement, the drum's pitch, how hard it was hit
 
@@ -25,16 +26,16 @@ class Texture {
 public:
     int kind = -1; float g = 0, gT = 0;                    // how much of this one is in the blend
     void start (int k, const TexCtl& c, Rng& r) { // the map asked for another kind: begin clean
-        kind = k; rng.seed (r.next()); nz.seed (rng); fresh = true; count = 0; w = W(); p = P(); f = F(); br = Breath(); d = Digi(); (void) c;
+        kind = k; rng.seed (r.next()); nz.seed (rng); fresh = true; count = 0; w = W(); p = P(); f = F(); br = Breath(); d = Digi(); bd = Beads(); (void) c;
     }
-    void strike (const TexCtl& c, float) { if (kind < 0) return; sr = (float) (1 / c.dt); setup (c); if (kind == TX_WIRES) { for (int q = 0; q < 3; ++q) for (int i = 0; i < Wn; ++i) w.h[q][i] = w.h[q][i] * .3f + rng.uni() * .02f; for (auto& x : w.ph) x = 0; } if (isGrain()) { p.next = 0; p.first = true; } if (kind == TX_DIGITAL) d.t = 0; }
+    void strike (const TexCtl& c, float) { if (kind < 0) return; sr = (float) (1 / c.dt); setup (c); if (kind == TX_WIRES) { for (int q = 0; q < 3; ++q) for (int i = 0; i < Wn; ++i) w.h[q][i] = w.h[q][i] * .3f + rng.uni() * .02f; for (auto& x : w.ph) x = 0; } if (isGrain()) { p.next = 0; p.first = true; } if (kind == TX_DIGITAL) d.t = 0; if (kind == TX_BEADS) bd.on *= .35f; }
     // env: the level to follow, sample by sample. top: its peak in this hit
     void run (const TexCtl& c, const float* env, float top, float* mid, float* side, int n) {
         const float inv = top > 1e-6f ? 1 / top : 0; if (fresh) { fresh = false; sr = (float) (1 / c.dt); setup (c); }
-        switch (kind) { case TX_WIRES: wires (c, env, inv, mid, side, n); break; case TX_DUST: case TX_GLASS: case TX_BUBBLES: grains (c, env, inv, mid, side, n); break; case TX_BREATH: breath (c, env, inv, mid, side, n); break; case TX_FOIL: foil (c, env, inv, mid, side, n); break; case TX_DIGITAL: digital (c, env, inv, mid, side, n); break; default: break; }
+        switch (kind) { case TX_WIRES: wires (c, env, inv, mid, side, n); break; case TX_DUST: case TX_GLASS: case TX_BUBBLES: grains (c, env, inv, mid, side, n); break; case TX_BREATH: breath (c, env, inv, mid, side, n); break; case TX_FOIL: foil (c, env, inv, mid, side, n); break; case TX_DIGITAL: digital (c, env, inv, mid, side, n); break; case TX_BEADS: beads (c, env, inv, mid, side, n); break; default: break; }
     }
     // sparse grains cannot be as loud on average as their envelope says; the level prediction asks here
-    static float fill (int kind, float ch) { return kind == TX_DUST ? mixf (.5f, 1.f, sstep (0, .4f, ch)) : kind == TX_GLASS ? mixf (.55f, 1.f, sstep (.1f, .7f, ch)) : kind == TX_BUBBLES ? (void (ch), .62f) : 1.f; }
+    static float fill (int kind, float ch) { return kind == TX_DUST ? mixf (.5f, 1.f, sstep (0, .4f, ch)) : kind == TX_GLASS ? mixf (.55f, 1.f, sstep (.1f, .7f, ch)) : kind == TX_BUBBLES ? .62f : kind == TX_BEADS ? mixf (.55f, .9f, sstep (0, .6f, ch)) : 1.f; }
 
 private:
     static constexpr int Wn = 20, Pn = 24, Fn = 32; Rng rng; Noise4 nz; bool fresh = true; float sr = 48000; int count = 0;
@@ -43,6 +44,7 @@ private:
     struct alignas (16) F { float a[Fn] {}, b[Fn] {}, c[Fn] {}, d[Fn] {}, s[Fn] {}, g[Fn] {}, pan[Fn] {}; float unit = 1; } f;
     struct Breath { Band u, v, z, u2, v2; Drift m1, m2, m3, m4; float d1 = 0, d2 = 0, d3 = 0, d4 = 0; } br;
     struct Digi { int reg = 0x4ACE; float ph = 1, h = 0, p1 = 0, p2 = 0, t = 0; Band u; } d;
+    struct Beads { float l = 0, on = 0; Band a, b, a2, b2; float h1 = 0, h2 = 0; } bd;
     bool isGrain() const { return kind == TX_DUST || kind == TX_GLASS || kind == TX_BUBBLES; }
     float tn (float hz) const { return std::tan ((float) kPi * std::min (hz, sr * .44f) / sr); }
 
@@ -112,6 +114,14 @@ private:
         const float hi = FA (c.at), h = hash01 (c.seed * 5.3f), tone = sstep (.35f, 1.f, c.ch), sw = 2.4f * c.ch, c0 = std::min (sr * .5f, hi * (1.2f + 1.6f * h)), fr = 180 * std::exp2 (h * 2.3f) / sr, st = std::exp2 (std::round (7 - 4 * c.ch)); const bool shortLoop = c.ch > .6f; const float g1 = tn (hi * .25f), k1 = 1.6667f, d1 = 1 / (1 + g1 * (g1 + k1));
         for (int j = 0; j < n; ++j) { const float E = std::min (1.f, env[j] * inv); d.ph += c0 * (j & 7 ? d.t : d.t = fexp2 (sw * (E - 1))) / sr; if (d.ph >= 1) { d.ph -= std::floor (d.ph); const int b = (d.reg ^ (d.reg >> (shortLoop ? 6 : 1))) & 1; d.reg = d.reg >> 1 | b << 14; d.h = (d.reg & 1 ? 1.f : -1.f) * (.6f + .4f * rng.uni()); }
             d.p1 += fr; if (d.p1 >= 1) d.p1 -= 1; d.p2 += fr * 2.71f; if (d.p2 >= 1) d.p2 -= 1; const float x = d.h * (1 - .4f * tone) + (d.p1 < .5f ? 1.f : -1.f) * (d.p2 < .5f ? 1.f : -1.f) * .6f * tone, a = std::round (x * E * st) / st; mid[j] = inv > 0 ? (a * .75f - d.u.run (a, g1, k1, d1) * .5f) / inv * 2.22f : 0; side[j] = 0; }
+    }
+    void beads (const TexCtl& c, const float* env, float inv, float* mid, float* side, int n) {
+        const float hi = FA (c.at), h = hash01 (c.seed * 3.9f), h2 = hash01 (c.seed * 12.7f), E = std::min (1.f, env[0] * inv), rate = 70 * std::exp2 (c.ch * 7.4f) * (.12f + .88f * E), tick = std::exp (-1 / (.0011f * std::exp2 (-1.2f * c.ch) * sr)), T = -1 / std::log (tick), lam = rate / sr * T; // lam: how many ticks overlap
+        const float lv = std::min (4.6f, 1 / std::sqrt (lam * lam * .49f + lam * .26f)), rise = 1 - std::exp (-1 / ((.0025f + .009f * (1 - c.hard)) * sr)); // beads need a moment to fly across
+        const float f1 = std::min (sr * .4f, hi * (.62f + .3f * h)), f2 = std::min (sr * .42f, hi * (1.35f + .5f * h2)), k1 = 1 / (1.8f + 2.4f * h2), k2 = 1 / 1.6f, g1 = tn (f1), d1 = 1 / (1 + g1 * (g1 + k1)), g2 = tn (f2), d2 = 1 / (1 + g2 * (g2 + k2)), hp = 1 - std::exp (-6.2831853f * std::min (sr * .3f, hi * .8f) / sr);
+        const float u1 = 1 / std::sqrt (.5236f * f1 * k1 / (sr * .5f)), u2 = 1 / std::sqrt (.5236f * f2 * k2 / (sr * .5f)), p = rate / sr;
+        for (int j = 0; j < n; ++j) { bd.on += (1 - bd.on) * rise; if (rng.uni() < p) bd.l += .4f + .6f * rng.uni(); const float a = bd.l * lv * env[j] * bd.on; bd.l *= tick; float z[4]; nz().store (z); const float x = z[0] * a, y = z[1] * a; bd.h1 += (x - bd.h1) * hp; bd.h2 += (y - bd.h2) * hp;
+            mid[j] = bd.a.run (x, g1, k1, d1) * u1 * .62f + bd.b.run (x, g2, k2, d2) * u2 * .5f + (x - bd.h1) * .55f; side[j] = (bd.a2.run (y, g1, k1, d1) * u1 * .62f + bd.b2.run (y, g2, k2, d2) * u2 * .5f + (y - bd.h2) * .55f) * .5f; }
     }
     static constexpr float kWires = .5f;
 };
