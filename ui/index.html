@@ -78,7 +78,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0}
 #axes{position:absolute;inset:0;display:none;grid-template-columns:1fr 1fr;gap:5px;background:var(--bg)}#axes.on{display:grid}#axes div{background:var(--on);display:grid;place-content:center;text-align:center;padding:10px}
 #hint{position:absolute;inset:0;display:none;place-content:center;pointer-events:none;text-align:center}
 #mapctl{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap}
-#roll{background:#fff;color:var(--bg);padding:0 14px;min-height:32px}#rollh{min-height:32px}#roll:hover{color:var(--bg);background:#ffffffd9}
+#roll{background:#fff;color:var(--bg);padding:0 14px;min-height:32px}#rollh{min-height:32px}#roll:hover{color:var(--bg);background:#ffffffd9}.hearing #roll{background:linear-gradient(90deg,#fff calc(var(--q,0)*100%),#ffffff9e 0)}
 #danger{width:66px}
 #head{display:flex;justify-content:space-between;align-items:baseline;gap:8px 14px;flex-wrap:wrap}
 #name{font-size:21px;font-weight:500;overflow:hidden;text-overflow:ellipsis}#scope{font-size:15px}
@@ -344,7 +344,7 @@ function think(){clearTimeout(thinkT);thinkT=setTimeout(async()=>{if(rolling||dr
 /* what these drums should become. on: told how far it is */
 async function hearRoll(L,make=p=>listenRoll(p,S.danger,Host.hears),cached=true){const ok=await canHear(),out=[];thinking=null;for(const p of L){const h=cached&&NEXT.get(p);if(h&&h.k===rollKey(p)+S.danger){NEXT.delete(p);out.push(h.o);continue}
   if(!ok){const q={...p,v:p.v.slice(),n:p.n.slice(),own:p.own.map((o,i)=>p.lock[i]?o:0)};rollPad(q,S.danger);rollFx(q,S.danger);const{c,v,n,own,gen,fxBy,drvK,crK,ringP,ring,drive,crush,squash}=q;out.push({c,v,n,own,gen,fxBy,drvK,crK,ringP,ring,drive,crush,squash});continue}
-  const g=make(p);let o;while(!(o=slice(g,12))){if(L.length>1)say(`Listening to ${p.name}, drum ${out.length+1} of ${L.length}.`);await rest(0)}out.push(o)}return out}
+  $('roll').style.setProperty('--q',out.length/L.length);const g=make(p);let o;while(!(o=slice(g,12))){if(L.length>1)say(`Listening to ${p.name}, drum ${out.length+1} of ${L.length}.`);await rest(0)}out.push(o)}return out}
 const glide=(L,f)=>{morph=calm?null:new Map(L.map(p=>[p,[p.c,...p.v].map(copyS)]));f();if(morph){morph.t=performance.now();morph.sel=S.sel;morph.e=0}};
 async function rollAway(L,f,done){if(rolling)return;if(!L.length)return say('Every drum is protected.');rolling=true;$('app').classList.add('hearing');try{await f(L)}finally{rolling=false;$('app').classList.remove('hearing')}commit();refresh();hit(S.sel);say(done());think()}
 $('roll').onclick=()=>rollAway(scope(),async L=>{const R=await hearRoll(L);glide(L,()=>L.forEach((p,i)=>Object.assign(p,R[i])))},()=>whole?keptN()?`Rolled ${16-keptN()} drums. ${keptN()} protected.`:'Rolled new variations for all 16 drums.':S.danger>=.66&&P().fxBy==='roll'&&FXK.some(k=>P()[k]>0)?`Heard 40 ideas and kept the best four. This roll also added ${FXK.filter(k=>P()[k]>0).join(' and ')}.`:`Heard 40 ideas and kept the best four: ${P().n.filter((_,i)=>!P().lock[i]).join(', ').toLowerCase()}.`);
