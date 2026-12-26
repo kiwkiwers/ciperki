@@ -6,7 +6,7 @@
 
    | Simplify | Complicate | What the pair moves |
    | --- | --- | --- |
-   | **Silk** | **Rust** | Overtones that agree with each other, or that clash and beat |
+   | **Silk** | **Rust** | Overtones that agree with each other, or that clash, beat and make loose parts rattle along |
    | **Wool** | **Glass** | A soft, dark hit, or a hard, bright one that splinters |
    | **Cotton** | **Stone** | Short and dry, or long and ringing |
    | **Linen** | **Lead** | Thin and light with fewer layers, or heavy and dense with more low end |
@@ -14,7 +14,7 @@
    | **Polyester** | **Bark** | A clean tone with small static clicks, or uneven and alive, every hit different |
 
    - It changes how the drum is calculated and is not a filter afterwards. Fully left, one plain tone or one click remains.
-   - Complicate adds things inside the drum: overtones, grains, differences between hits. It adds no distortion, no loudness and no rattles.
+   - Complicate adds things inside the drum: overtones, grains, rattles, differences between hits. It adds no distortion and no loudness.
    - Like the other bars it also works on the whole kit and can be automated from Live. Drums that don't use it sound exactly as before.
 2. **Minimal glitch kits** built around Hemp and Polyester, each with its own rhythm.
 
