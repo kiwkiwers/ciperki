@@ -89,12 +89,22 @@ function ingredients(kind,ch){const I=ING[kind]||ING[0],o=[0,1,2].sort((a,b)=>ch
 /* puts ingredients into a sound; its overtones follow when the body becomes, or stops being, an impossible one */
 const TCH=[.5,.35,.65,.5,.4,.5,.55,.5];
 function dressSound(s,g){const was=s.bk===BK.impossible;Object.assign(s,g);if(g.bk!==undefined&&was!==(s.bk===BK.impossible))s.m=modesOf(s);return s}
-function dress(p){const g=ingredients(kindOf(p),p.ch),k={...(p.pick?.tx?{}:{tx:g.tx,tx2:g.tx2,tb:g.tb}),...(p.pick?.bk?{}:{bk:g.bk,bk2:g.bk2,bb:g.bb})},o={tx:p.c.tx,bk:p.c.bk};
- p.v.forEach(v=>{const q={};if('tx'in k&&v.tx===o.tx)Object.assign(q,{tx:k.tx,tx2:k.tx2,tb:k.tb});if('bk'in k&&v.bk===o.bk)Object.assign(q,{bk:k.bk,bk2:k.bk2,bb:k.bb});dressSound(v,q)});dressSound(p.c,k);renew(p)}
+/* every body has a setting of its own (material, dimensions, ratio, scatter), every texture its character. This is where they start for this kind of drum: as the kits use them */
+let starts=null;
+function startOf(kind,w,i){if(!starts){starts={};for(const l of[R_.skin,R_.clean,R_.broken,R_.half,R_.dusty,R_.breakn])l.forEach((q,j)=>{const[s]=recipe(ROLES[j],q);starts[j+'bk'+s.bk]??=[s.mat,s.bc,s.sh];starts[j+'tx'+s.tx]??=s.tc})}
+ const low=kind<2||kind===8||kind===9;return starts[kind+w+i]??(w==='tx'?TCH[i]:i===BK.fm?[low?.14:.72+kind*.37%.25,.55,0]:i===BK.loop?[low?.2:.6,.5,0]:[.2+kind*.37%.7,.35,0])}
+/* swaps ingredients and brings those settings along. What you had set for the old one is remembered, for when you go back */
+function swap(p,g,all){renew(p);const c=p.c,k=kindOf(p),M=p.memo??={},was={...c},o={},b=g.bk!==undefined&&(g.bk|0)!==(c.bk|0),t=g.tx!==undefined&&(g.tx|0)!==(c.tx|0);let fresh=false;
+ if(b){M['bk'+was.bk]=[c.mat,c.bc,c.sh];if(g.bk===BK.impossible)M.m=c.m.slice();fresh=!M['bk'+g.bk];const q=M['bk'+g.bk]||startOf(k,'bk',g.bk);[o.mat,o.bc,o.sh]=q}if(t){M['tx'+was.tx]=c.tc;o.tc=M['tx'+g.tx]??startOf(k,'tx',g.tx)}
+ [c,...p.v].forEach(s=>{const q={};if(g.tx!==undefined&&(all||s===c||s.tx===was.tx)){Object.assign(q,{tx:g.tx,tx2:g.tx2??g.tx,tb:g.tb||0});if('tc'in o)q.tc=clamp(o.tc+(s===c?0:(s.tc-was.tc)*.6))}
+  if(g.bk!==undefined&&(all||s===c||s.bk===was.bk)){Object.assign(q,{bk:g.bk,bk2:g.bk2??g.bk,bb:g.bb||0});if('mat'in o){const d=s===c?0:.6;q.mat=clamp(o.mat+(s.mat-was.mat)*d);q.bc=clamp(o.bc+(s.bc-was.bc)*d);q.sh=o.sh?clamp(o.sh+((s.sh||0)-(was.sh||0))*d,.05):0}}
+  dressSound(s,q);if(b&&'mat'in q&&fresh&&g.bk===BK.drum)s.m=modesOf(s)});
+ if(b&&was.bk===BK.impossible&&M.m)c.m=M.m.slice()}
+function dress(p){const g=ingredients(kindOf(p),p.ch);swap(p,{...(p.pick?.tx?{}:{tx:g.tx,tx2:g.tx2,tb:g.tb}),...(p.pick?.bk?{}:{bk:g.bk,bk2:g.bk2,bb:g.bb})})}
 /* a drum from an earlier version starts to use what is new the moment its ingredients are touched */
 function renew(p){if(p.gen>2)return;p.gen=3;[p.c,...p.v].forEach(s=>{if(!s.tc)s.tc=TCH[s.tx|0];if(!s.hb)s.hb=.25;if(!s.sl)s.sl=.55;if(!s.bc)s.bc=.35})}
 /* chosen by hand: the whole map gets it, and the balance bar leaves it alone */
-function choose(p,what,k){renew(p);(p.pick??={})[what]=true;[p.c,...p.v].forEach(s=>dressSound(s,what==='tx'?{tx:k,tb:0,tc:TCH[k]}:{bk:k,bb:0}));if(what==='bk'&&p.c.body<.3)[p.c,...p.v].forEach(s=>s.body=Math.max(s.body,.55));if(what==='tx'&&p.c.air<.2)[p.c,...p.v].forEach(s=>s.air=Math.max(s.air,.45))}
+function choose(p,what,k){renew(p);(p.pick??={})[what]=true;swap(p,{[what]:k},true);if(what==='bk'&&p.c.body<.3)[p.c,...p.v].forEach(s=>s.body=Math.max(s.body,.55));if(what==='tx'&&p.c.air<.2)[p.c,...p.v].forEach(s=>s.air=Math.max(s.air,.45))}
 
 /* ───────── variations: guided mutation, scored so weak ones never reach you ───────── */
 const SPREAD={p:.3,boom:.6,bp:.3,bl:.5,bd:.6,body:.7,mat:1,tail:.65,click:.9,ct:.9,smack:.8,air:.8,at:.45,al:.6,mb:.3,w:.6};
@@ -108,7 +118,7 @@ function variant(c,dx,dy,wild,r,kind=0,ch=[1,0,0]){
  /* the ingredients: each corner may be made of something else, and the wilder the roll the more often */
  for(const k of EX)s[k]=c[k]||0;for(const k in EXSP)s[k]=clamp(s[k]+gauss(r)*a*EXSP[k],k==='sl'&&c.sl>0?.05:0);s.mv=r();if(c.sh>0)s.sh=clamp(c.sh+gauss(r)*a*.8,.05);
  const I=ING[kind]||ING[0],side=()=>{let q=r()*(1+wild);for(let i=0;i<3;i++)if((q-=ch[i]+wild/3)<0)return i;return 2};
- if(c.gen!==0){if(r()<.2+.55*wild){s.tx=wild>.75&&r()<.35?r()*8|0:TX[I[side()]];s.tb=0;if(s.tx!==c.tx)s.tc=clamp(TCH[s.tx]+gauss(r)*a*.8);if(s.air>.02&&s.air<.25&&r()<wild)s.air+=.2*r()}if(r()<.12+.5*wild){s.bk=wild>.75&&r()<.35?r()*4|0:BK[I[side()+3]];s.bb=0;if(s.bk!==c.bk&&s.body>.05&&s.body<.45)s.body+=.3*r()}}
+ if(c.gen!==0){if(r()<.2+.55*wild){s.tx=wild>.75&&r()<.35?r()*8|0:TX[I[side()]];s.tb=0;if(s.tx!==c.tx)s.tc=clamp(startOf(kind,'tx',s.tx)+gauss(r)*a*.8);if(s.air>.02&&s.air<.25&&r()<wild)s.air+=.2*r()}if(r()<.12+.5*wild){s.bk=wild>.75&&r()<.35?r()*4|0:BK[I[side()+3]];s.bb=0;if(s.bk!==c.bk){const q=startOf(kind,'bk',s.bk);s.mat=clamp(q[0]+gauss(r)*a*.8);s.bc=clamp(q[1]+gauss(r)*a*.8);s.sh=q[2];if(s.body>.05&&s.body<.45)s.body+=.3*r()}}}
  const g=modesOf(s),d=s.bk===BK.impossible||c.bk===BK.impossible?(s.bk===c.bk?Math.min(1,Math.abs(s.mat-c.mat)*3):1):Math.min(1,Math.abs(s.mat-c.mat)*1.7);
  s.m=c.m.map((v,i)=>{const n=lerp(v,g[i],d);return i%3===0&&i?Math.max(0,n+gauss(r)*a*.22):i%3===1?clamp(n*(1+gauss(r)*a)):clamp(n,.02,1)});
  const tl=gauss(r)*a*.5,td=gauss(r)*a*.35;s.b=unitB(shiftBands(c.b,(s.at-c.at)*4.6).map((v,i)=>i<8?v*2**(tl*(i-4)):clamp(v*2**(td*(i-12)),.1,2.5)));
@@ -256,4 +266,4 @@ function flatGlob(S){const o=[S.key,S.scale,S.dpad,S.rep?1:0,S.keys,S.bpm,S.bend
 const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);for(const p of S.pads)o.push(p.flt||0,p.res||0,p.echo||0);o.push(S.spring||0);for(const p of S.pads)o.push(...FYK.map(k=>p[k]||0));return o};
 /* S.own is a groove read from a recording: {n,bpm,len,ev:[[beat,pad,velocity]]}, used when S.groove is -1 */
 function flatSeq(S){if(S.groove<0&&S.own)return{len:S.own.len,ev:S.own.ev.slice(0,512).sort((a,b)=>a[0]-b[0])};const g=GROOVES[Math.max(0,S.groove)],per=g.per||4,o=[];let len=0;for(const k in g.t){const t=g.t[k];len=Math.max(len,t.length/per);[...t].forEach((c,j)=>{if(c==='.')return;const odd=j%2&&per===4?(g.swing||0)/4:0;o.push([Math.max(0,j/per+odd+(g.push?.[k]||0)),+k,+c/10])})}o.sort((a,b)=>a[0]-b[0]);return{len,ev:o}}
-if(typeof module!=='undefined')module.exports={freshState,EX,TEX,BOD,TX,BK,FYK,ING,ingredients,dress,choose,renew,rollFx,mixS,upPad,impModes,makeKit,recipe,soundAt,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS};
+if(typeof module!=='undefined')module.exports={freshState,EX,TEX,BOD,TX,BK,FYK,ING,ingredients,dress,startOf,swap,choose,renew,rollFx,mixS,upPad,impModes,makeKit,recipe,soundAt,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS};
