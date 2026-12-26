@@ -1,4 +1,5 @@
-# Drags a hit out of the real window and drops it on another program, the way you would drop it into Live.
+# Drags the groove out of the real window and drops it on another program, the way you would drop it into Live.
+# (A hit goes the same way, but needs a sound device to exist first, and build machines have none.)
 param([string]$App)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -29,10 +30,11 @@ $r = New-Object M+R; [void][M]::GetWindowRect($h, [ref]$r); $w = $r.Rt - $r.L; $
 "window $($r.L),$($r.T) to $($r.Rt),$($r.B), title $top"
 function At($x, $y) { [int]($r.L + 1 + $x * $z); [int]($r.T + $top + $y * $z) }
 function Go($p) { [void][M]::SetCursorPos($p[0], $p[1]); [M]::mouse_event(1, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
-foreach ($i in 1..3) { Go (At 230 370); [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
-$p = At 208 790; Go $p; Start-Sleep -Milliseconds 400; [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150
+function Shot($n) { if (-not $env:DRAG_SHOTS) { return }; Add-Type -AssemblyName System.Drawing; $b = New-Object System.Drawing.Bitmap 1024, 768; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $c = New-Object System.Drawing.Bitmap $b, 640, 480; $m = New-Object IO.MemoryStream; $c.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg); "SHOT $n $([Convert]::ToBase64String($m.ToArray()))" }
+Go (At 160 640); [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1; Shot 'before'
+$p = At 1134 35; Go $p; Start-Sleep -Milliseconds 400; [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150
 foreach ($i in 1..30) { Go @([int]($p[0] + (900 - $p[0]) * $i / 30), [int]($p[1] + (300 - $p[1]) * $i / 30)) }
-Start-Sleep 2; foreach ($i in 1..8) { Go @((900 + $i), (300 + $i)) }; Start-Sleep 1; [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2
+Start-Sleep 2; Shot 'outside'; foreach ($i in 1..8) { Go @((900 + $i), (300 + $i)) }; Start-Sleep 1; [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; Shot 'after'
 Stop-Process $a -ErrorAction SilentlyContinue; Stop-Process $t -ErrorAction SilentlyContinue
 if (Test-Path drop.txt) { Get-Content drop.txt } else { 'nothing arrived' }
 Get-ChildItem "$([Environment]::GetFolderPath('MyDocuments'))\ciperki" -Recurse -File | ForEach-Object { "$($_.FullName) $($_.Length)" }

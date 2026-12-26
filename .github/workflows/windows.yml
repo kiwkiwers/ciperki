@@ -2,7 +2,7 @@ name: Windows build
 on:
   push:
     branches: [main, next]
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', '.github/drag-test.ps1', '.github/workflows/drag.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,8 +54,15 @@ jobs:
           [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Left, $s.Top, 0, 0, $b.Size)
           $b.Save("$PWD\window.png")
           Stop-Process $app
-      - name: Drag a hit into another program
+      - uses: actions/cache/save@v4
+        if: github.ref != 'refs/heads/main'
+        with:
+          path: build/ciperki_artefacts/Release/Standalone
+          key: standalone-${{ github.sha }}
+      - name: Drag the groove into another program
         timeout-minutes: 3
+        env:
+          DRAG_SHOTS: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
         run: .github/drag-test.ps1 -App "$PWD\build\ciperki_artefacts\Release\Standalone\ciperki.exe"
       - name: Pack
         run: |
