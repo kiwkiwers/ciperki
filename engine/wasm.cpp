@@ -1,6 +1,7 @@
 // The engine as WebAssembly: used by the browser preview, by sample import and by the tests.
 #include "Engine.h"
 #include "Match.h"
+#include "Hear.h"
 #include <memory>
 #define API extern "C" __attribute__ ((used, visibility ("default")))
 static cip::Engine* E = nullptr; static cip::Engine* O = nullptr; static float in_[cip::kPatMax], outL[4096], outR[4096], info[128]; static std::vector<float> big;
@@ -35,6 +36,8 @@ API int ck_pop() { cip::HitInfo h; if (! E->popHit (h)) return 0; float* f = inf
 API void ck_meters() { for (int i = 0; i < cip::kPads; ++i) info[i] = E->meter[i]; info[16] = E->peakL; info[17] = E->peakR; info[18] = E->wheelNow; for (int i = 0; i < cip::kPads; ++i) info[19 + i] = E->pressNow[i]; }
 // one hit of the sound in in_, without kit effects
 API float* ck_render (float sr, int n, float vel) { if (! O) O = new cip::Engine(); O->prepare (sr); O->dry = true; O->pad[cip::kAudition].back().read (in_); O->pad[cip::kAudition].publish(); O->audition (vel); big.assign ((size_t) n, 0); std::vector<float> r ((size_t) n); float* o[2] = { big.data(), r.data() }; O->process (o, 1, n, {}); for (int i = 0; i < n; ++i) big[(size_t) i] = .5f * (big[(size_t) i] + r[(size_t) i]); return big.data(); }
+// what one hit of the drum in in_ sounds like, see Hear.h
+API float* ck_ear (float vel) { static cip::Hearing* h = nullptr; if (! h) h = new cip::Hearing(); h->hear (in_, vel, info); return info; }
 // sample import: audio in, 80 numbers out (see Match.h)
 static std::vector<float> smp; static std::unique_ptr<cip::Matcher> M;
 API float* ck_sample (int n) { smp.assign ((size_t) n, 0); return smp.data(); }

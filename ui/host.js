@@ -23,7 +23,7 @@ const Host=(()=>{
  H.keys=on=>{const m=[0,0];for(const k of on)m[k/24|0]|=1<<k%24;send(['keys',...m])};H.hear=(s,ch,f,q,x)=>send(['hear',flatOne(s,ch,f,q,x)]);const b64=u=>{let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t)};
  H.snip=(x,sr)=>{if(!J)return send(['snip',Float32Array.from(x),sr]);const q=new Int16Array(x.length);for(let i=0;i<x.length;i++)q[i]=clamp(x[i],-1,1)*32767;send(['snip',b64(new Uint8Array(q.buffer)),sr])};
  /* a hit as audio or a groove as MIDI, dragged out of the window (drag) or just written to disk */
- H.out=(kind,name,data,drag)=>J&&J.emitEvent('ui',['out',kind,name,kind==='midi'?b64(data):data,drag?1:0]);H.save=j=>J&&J.emitEvent('ui',['save',j]);H.space=()=>J&&J.emitEvent('ui',['space']);H.size=z=>J&&J.emitEvent('ui',['size',z]);H.start=()=>{};
+ H.out=(kind,name,data,drag)=>J&&J.emitEvent('ui',['out',kind,name,kind==='midi'?b64(data):data,drag?1:0]);H.samples=(...a)=>J&&J.emitEvent('ui',['samples',...a]);H.save=j=>J&&J.emitEvent('ui',['save',j]);H.space=()=>J&&J.emitEvent('ui',['space']);H.size=z=>J&&J.emitEvent('ui',['size',z]);H.start=()=>{};
  if(J){
   send=d=>J.emitEvent('ui',d);J.addEventListener('eng',got);J.addEventListener('params',l=>{for(const[i,v]of l){if(last.par)last.par[i]=v;H.on.param&&H.on.param(i,v)}});J.addEventListener('host',d=>{H.daw=d.playing;H.bpm=d.bpm;H.on.tempo&&H.on.tempo(d)});J.addEventListener('tape',l=>H.on.tape&&H.on.tape(l.map(HitInfo)));J.addEventListener('note',t=>H.on.note&&H.on.note(t));
   /* the library is a folder of files; every question gets one answer */
@@ -46,6 +46,8 @@ const Host=(()=>{
  /* sample import: runs the matcher in small slices so the interface stays responsive */
  let M=null;const F=(p,n)=>new Float32Array(M.memory.buffer,p,n),tick=()=>new Promise(r=>setTimeout(r));
  const ear=async()=>{if(!M){const{instance}=await WebAssembly.instantiate(wasmBytes(),wasmImports);M=instance.exports;M._initialize&&M._initialize()}};
+ /* what one hit of these numbers sounds like (see engine/Hear.h). Call ready first */
+ H.ready=ear;H.hears=f=>{F(M.ck_in(),f.length).set(f);return F(M.ck_ear(.85),113)};
  const run=async(step,progress)=>{let q=0;while(q<1){const t=performance.now();while(q<1&&performance.now()-t<14)q=step();progress&&progress(q);await tick()}};
  const read=p=>{const a=Array.from(F(p,80)),s={};KEYS.forEach((k,i)=>s[k]=a[i]);s.m=a.slice(16,52);s.b=a.slice(52,68);EX.forEach((k,i)=>s[k]=a[68+i]);return s};
  const give=(x,most)=>{const n=Math.min(x.length,most),p=M.ck_sample(n);F(p,n).set(x.subarray(0,n))};

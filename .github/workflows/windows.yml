@@ -38,7 +38,7 @@ jobs:
         run: (Get-ChildItem build -Recurse -Filter ciperki_speed.exe | Select-Object -First 1).FullName | ForEach-Object { & $_ plugin/default.bin }
       - name: Open a project from version 0.2
         run: |
-          & (Get-ChildItem build -Recurse -Filter ciperki_state.exe | Select-Object -First 1).FullName plugin/tests/project-0.2.bin plugin/tests/project-0.2.json plugin/default.bin
+          & (Get-ChildItem build -Recurse -Filter ciperki_state.exe | Select-Object -First 1).FullName plugin/tests/project-0.2.bin plugin/tests/project-0.2.json plugin/default.bin plugin/tests/project-0.3.bin plugin/tests/project-0.3.json
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Validate at the strictest level
         run: |

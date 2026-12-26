@@ -35,7 +35,7 @@ inline float dice (int a, int b, int c) { uint32_t h = ((uint32_t) (a + 1) * 738
 class PatternPlayer {
 public:
     struct Hit { int pad; float vel, x, y; double at; };
-    std::atomic<uint64_t> ui { 0 }, shown { 0 }; std::atomic<int> salt { 0 };        // keys held in the window; all keys held; what chance starts from
+    std::atomic<uint64_t> ui { 0 }, shown { 0 }; std::atomic<int> salt { 0 };        // keys held in the window; keys held by notes; what chance starts from
     bool on() const { return (ui.load (std::memory_order_relaxed) | notes) != 0; }
     void note (int key, float vel) { notes |= 1ull << key; keyVel[key] = std::min (1.27f, vel * 1.27f); }  // a note at velocity 100 plays the pattern as drawn
     void noteOff (int key) { notes &= ~(1ull << key); }
@@ -44,7 +44,7 @@ public:
     void changed() { for (auto& l : st) l.ready = false; }                           // the pattern was edited: look again
     // calls play for every hit that starts now, and returns after how many samples the next one comes (or len)
     template <class F> int run (const Patterns& P, double a, double bps, int len, F&& play) {
-        const double eps = bps * .5; if (std::abs (a - cur) > .25) { for (auto& l : st) l.ready = false; for (auto& t : last) t = -9; cur = a - eps; } const uint64_t u = ui.load (std::memory_order_relaxed), all = u | notes; shown.store (all, std::memory_order_relaxed);
+        const double eps = bps * .5; if (std::abs (a - cur) > .25) { for (auto& l : st) l.ready = false; for (auto& t : last) t = -9; cur = a - eps; } const uint64_t u = ui.load (std::memory_order_relaxed), all = u | notes; shown.store (notes, std::memory_order_relaxed);
         double next = 1e18; Hit now[16]; bool any[16] {};
         for (int pi = 0; pi < kPats; ++pi) for (int li = 0; li < kLanes; ++li) {
             const auto& p = P.p[pi]; const auto& l = p.l[li]; auto& s = st[pi * kLanes + li]; const int whole = pi * 12, own = whole + 1 + li; const bool go = ((all >> whole | all >> own) & 1) != 0 && l.used && ! l.off; if (! go) { if (s.on) { s.on = s.ready = false; s.offAt = a; } continue; }

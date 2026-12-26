@@ -65,41 +65,39 @@ void CiperkiProcessor::setPad (int i, const std::vector<float>& f)
     const juce::ScopedLock l (lock); if (i < cip::kPads) pads[(size_t) i] = f; auto& p = engine->pad[i]; p.back().read (f.data()); p.publish();
 }
 void CiperkiProcessor::setGlobals (const std::vector<float>& f) { if (f.size() != (size_t) cip::kGlobFlat) return; const juce::ScopedLock l (lock); globals = f; engine->glob.back().read (f.data()); engine->glob.publish(); }
-void CiperkiProcessor::setSequence (const std::vector<float>& f, float length)
-{
-    const juce::ScopedLock l (lock); auto& q = engine->seq.back(); q.n = std::min (cip::kMaxSeq, (int) f.size() / 3); q.len = std::max (1.0f, length);
-    for (int i = 0; i < q.n; ++i) q.e[i] = { f[(size_t) i * 3], juce::jlimit (0.0f, 15.0f, f[(size_t) i * 3 + 1]), f[(size_t) i * 3 + 2] };
-    engine->seq.publish(); sequence.assign ({ (float) (f.size() / 3), length }); sequence.insert (sequence.end(), f.begin(), f.end());
-}
+void CiperkiProcessor::setPatterns (const std::vector<float>& f) { if (f.size() > (size_t) cip::kPatMax) return; const juce::ScopedLock l (lock); patterns = f; engine->pats.back().read (f.data(), (int) f.size()); engine->pats.publish(); }
 void CiperkiProcessor::setParam (int i, float v) { if (i >= 0 && i < cip::kParams) { auto* p = params[(size_t) i]; const float n = p->convertTo0to1 (p->range.snapToLegalValue (v)); if (std::abs (p->get() - v) > 1.0e-6f) p->setValueNotifyingHost (n); } }
 void CiperkiProcessor::setJson (const String& s) { { const juce::ScopedLock l (lock); if (json == s) return; json = s; } updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); }
 
-// which version wrote these numbers? The groove at the end says how long the whole thing should be
+// Which version wrote these numbers? Since version 4 the patterns at the end start with a mark. Before that a groove stood there, which says how long the whole thing should be
+static constexpr float kPatMark = -4.0f;
+struct Layout { int pad, glob, par; }; static constexpr Layout kLayouts[4] = { { cip::kPadFlat1, cip::kGlobFlat1, cip::kParams1 }, { cip::kPadFlat2, cip::kGlobFlat, cip::kParams2 }, { cip::kPadFlat3, cip::kGlobFlat, cip::kParams }, { cip::kPadFlat, cip::kGlobFlat, cip::kParams } };
 int CiperkiProcessor::layoutOf (const std::vector<float>& f)
 {
-    const auto fits = [&f] (int pad, int glob, int par) { const size_t at = (size_t) (cip::kPads * pad + glob + par); return f.size() >= at + 2 && f.size() == at + 2 + 3 * (size_t) juce::jlimit (0, cip::kMaxSeq, (int) f[at]); };
-    return fits (cip::kPadFlat, cip::kGlobFlat, cip::kParams) ? 3 : fits (cip::kPadFlat2, cip::kGlobFlat, cip::kParams2) ? 2 : fits (cip::kPadFlat1, cip::kGlobFlat1, cip::kParams1) ? 1 : 3;
+    const auto end = [] (int v) { const auto& l = kLayouts[v - 1]; return (size_t) (cip::kPads * l.pad + l.glob + l.par); }; if (f.size() > end (4) && f[end (4)] == kPatMark) return 4;
+    for (int v = 3; v > 0; --v) if (const auto at = end (v); f.size() >= at + 2 && f.size() == at + 2 + 3 * (size_t) juce::jlimit (0, 4096, (int) f[at])) return v;
+    return 4;
 }
 void CiperkiProcessor::apply (const std::vector<float>& f, bool withParams, int version)
 {
-    const bool v1 = version == 1, old = version < 3; std::vector<std::vector<float>> drums;
+    const auto& l = kLayouts[juce::jlimit (1, 4, version) - 1]; std::vector<std::vector<float>> drums;
     size_t at = 0; const auto take = [&] (size_t n) { std::vector<float> v; if (at + n <= f.size()) v.assign (f.begin() + (long) at, f.begin() + (long) (at + n)); at += n; return v; };
-    for (int i = 0; i < cip::kPads; ++i) { auto p = cip::upgradePad (take ((size_t) (v1 ? cip::kPadFlat1 : old ? cip::kPadFlat2 : cip::kPadFlat))); setPad (i, p); drums.push_back (std::move (p)); }
-    auto g = take ((size_t) (v1 ? cip::kGlobFlat1 : cip::kGlobFlat)); if (v1 && ! g.empty()) g.resize ((size_t) cip::kGlobFlat, 0.0f); setGlobals (g); auto pv = take ((size_t) (v1 ? cip::kParams1 : old ? cip::kParams2 : cip::kParams)); if (old && ! pv.empty()) pv = cip::upgradeParams (pv, drums); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
-    if (at + 2 <= f.size()) { const auto head = take (2); setSequence (take ((size_t) juce::jlimit (0, cip::kMaxSeq, (int) head[0]) * 3), head[1]); }
+    for (int i = 0; i < cip::kPads; ++i) { auto p = cip::upgradePad (take ((size_t) l.pad)); setPad (i, p); drums.push_back (std::move (p)); }
+    auto g = take ((size_t) l.glob); if (! g.empty()) g.resize ((size_t) cip::kGlobFlat, 0.0f); setGlobals (g); auto pv = take ((size_t) l.par); if (version < 3 && ! pv.empty()) pv = cip::upgradeParams (pv, drums); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
+    std::vector<float> pat; if (version >= 4 && at < f.size() && f[at] == kPatMark) pat.assign (f.begin() + (long) at + 1, f.end()); setPatterns (pat); // the groove of an older project becomes a pattern when its window opens
 }
 std::vector<float> CiperkiProcessor::collect() const
 {
-    std::vector<float> f; for (auto& p : pads) f.insert (f.end(), p.begin(), p.end()); f.insert (f.end(), globals.begin(), globals.end()); for (auto* p : params) f.push_back (p->get()); f.insert (f.end(), sequence.begin(), sequence.end()); return f;
+    std::vector<float> f; for (auto& p : pads) f.insert (f.end(), p.begin(), p.end()); f.insert (f.end(), globals.begin(), globals.end()); for (auto* p : params) f.push_back (p->get()); f.push_back (kPatMark); f.insert (f.end(), patterns.begin(), patterns.end()); return f;
 }
-static constexpr int kMagic1 = 0x43495031, kMagic = 0x43495033; // "CIP1" to "CIP3", one per layout
+static constexpr int kMagic1 = 0x43495031, kMagic = 0x43495034; // "CIP1" to "CIP4", one per layout
 void CiperkiProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     const juce::ScopedLock l (lock); juce::MemoryOutputStream o (dest, false); o.writeInt (kMagic); o.writeFloat (windowScale); o.writeString (json); const auto f = collect(); o.writeInt ((int) f.size()); for (float v : f) o.writeFloat (v);
 }
 void CiperkiProcessor::setStateInformation (const void* d, int size)
 {
-    juce::MemoryInputStream in (d, (size_t) size, false); const int magic = in.readInt(); if (magic < kMagic1 || magic > kMagic) return; windowScale = juce::jlimit (0.5f, 2.5f, in.readFloat()); const auto s = in.readString(); const int n = in.readInt(); if (n < 0 || n > 20000 || in.getNumBytesRemaining() < (juce::int64) n * 4) return;
+    juce::MemoryInputStream in (d, (size_t) size, false); const int magic = in.readInt(); if (magic < kMagic1 || magic > kMagic) return; windowScale = juce::jlimit (0.5f, 2.5f, in.readFloat()); const auto s = in.readString(); const int n = in.readInt(); if (n < 0 || n > 60000 || in.getNumBytesRemaining() < (juce::int64) n * 4) return;
     std::vector<float> f ((size_t) n); for (auto& v : f) { v = in.readFloat(); if (! std::isfinite (v)) v = 0; } { const juce::ScopedLock l (lock); json = s; } apply (f, true, magic - kMagic1 + 1); ++stateVersion;
 }
 
@@ -138,12 +136,41 @@ void CiperkiProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
 std::vector<cip::HitInfo> CiperkiProcessor::takeHits() { std::vector<cip::HitInfo> v; cip::HitInfo h; while (engine->popHit (h)) { v.push_back (h); if (h.pad >= 0) { tape.push_back (h); if (tape.size() > 64) tape.pop_front(); } } return v; }
 
+// one hit without the kit's room and echo, and how long it is
+static int play (const std::vector<float>& sound, float velocity, double sr, juce::AudioBuffer<float>& b, float& peak)
+{
+    auto e = std::make_unique<cip::Engine>(); e->dry = true; e->prepare (sr); e->pad[cip::kPads].back().read (sound.data()); e->pad[cip::kPads].publish(); e->audition (juce::jlimit (0.05f, 1.0f, velocity));
+    b.setSize (2, (int) (sr * 8)); b.clear(); int n = 0; const int step = 512; peak = 0; for (; n + step <= b.getNumSamples(); n += step) { float* o[2] = { b.getWritePointer (0, n), b.getWritePointer (1, n) }; e->process (o, 1, step, {}); const float m = b.getMagnitude (n, step); peak = std::max (peak, m); if (n > sr / 10 && m < peak * 2.0e-5f) break; }
+    return peak < 1.0e-6f ? 0 : std::min (n, b.getNumSamples());
+}
+static bool write (const juce::File& file, juce::AudioBuffer<float>& b, int n, float gain, double sr)
+{
+    b.applyGain (gain); b.applyGainRamp (std::max (0, n - 480), std::min (n, 480), 1.0f, 0.0f); file.deleteFile(); juce::WavAudioFormat wav; auto stream = std::unique_ptr<juce::OutputStream> (file.createOutputStream()); if (stream == nullptr) return false;
+    auto w = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (sr).withNumChannels (2).withBitsPerSample (24)); return w != nullptr && w->writeFromAudioSampleBuffer (b, 0, n);
+}
 juce::File CiperkiProcessor::render (const std::vector<float>& sound, float velocity, const String& name) const
 {
-    if (sound.size() != (size_t) cip::kPadFlat) return {}; const double sr = getSampleRate() > 8000 ? getSampleRate() : 48000.0; auto e = std::make_unique<cip::Engine>(); e->dry = true; e->prepare (sr); e->pad[cip::kPads].back().read (sound.data()); e->pad[cip::kPads].publish(); e->audition (juce::jlimit (0.05f, 1.0f, velocity));
-    juce::AudioBuffer<float> b (2, (int) (sr * 8)); b.clear(); int n = 0; const int step = 512; float peak = 0; for (; n + step <= b.getNumSamples(); n += step) { float* o[2] = { b.getWritePointer (0, n), b.getWritePointer (1, n) }; e->process (o, 1, step, {}); const float m = b.getMagnitude (n, step); peak = std::max (peak, m); if (n > sr / 10 && m < peak * 2.0e-5f) break; }
-    if (peak < 1.0e-6f) return {}; n = std::min (n, b.getNumSamples()); b.applyGain (0.891f / peak); b.applyGainRamp (std::max (0, n - 480), std::min (n, 480), 1.0f, 0.0f); const auto file = Library::folder ("Hits").getNonexistentChildFile (juce::File::createLegalFileName (name), ".wav", false);
-    juce::WavAudioFormat wav; auto stream = std::unique_ptr<juce::OutputStream> (file.createOutputStream()); if (stream == nullptr) return {}; auto w = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (sr).withNumChannels (2).withBitsPerSample (24)); if (w == nullptr || ! w->writeFromAudioSampleBuffer (b, 0, n)) return {}; w.reset(); return file;
+    if (sound.size() != (size_t) cip::kPadFlat) return {}; const double sr = getSampleRate() > 8000 ? getSampleRate() : 48000.0; juce::AudioBuffer<float> b; float peak = 0; const int n = play (sound, velocity, sr, b, peak); if (n == 0) return {};
+    const auto file = Library::folder ("Hits").getNonexistentChildFile (juce::File::createLegalFileName (name), ".wav", false); return write (file, b, n, 0.891f / peak, sr) ? file : juce::File();
+}
+void CiperkiProcessor::exportKit (const String& name, std::vector<KitDrum> kit)
+{
+    int n = 0; for (auto& d : kit) n += (int) d.sounds.size() * 2; if (n == 0 || writer.getNumJobs() > 0) return; const auto dir = Library::folder ("Samples").getNonexistentChildFile (juce::File::createLegalFileName (name), "", false); if (! dir.createDirectory()) return;
+    exportName = dir.getFileName(); exported = 0; toExport = n; const double sr = getSampleRate() > 8000 ? getSampleRate() : 48000.0;
+    // the 16 drums lie on top, ready to be dropped on a Drum Rack together. Softer hits and the other corners are one folder down
+    writer.addJob ([this, dir, sr, kit = std::move (kit)]
+    {
+        const auto soft = dir.getChildFile ("Soft"), more = dir.getChildFile ("Variations"); soft.createDirectory(); more.createDirectory(); juce::AudioBuffer<float> b; int done = 0;
+        for (auto& d : kit) for (auto& s : d.sounds)
+        {
+            float peak = 0, p2 = 0; if (s.sound.size() == (size_t) cip::kPadFlat) for (int k = 0; k < 2; ++k)
+            {
+                if (auto* t = juce::ThreadPoolJob::getCurrentThreadPoolJob(); t != nullptr && t->shouldExit()) return; const int len = play (s.sound, k == 0 ? 0.95f : 0.4f, sr, b, p2); if (k == 0) peak = p2; if (len == 0 || peak <= 0) continue;
+                const auto n_ = juce::File::createLegalFileName (d.name + (s.name.isEmpty() ? String() : " " + s.name) + (k && s.name.isNotEmpty() ? " soft" : "")) + ".wav"; write ((s.name.isNotEmpty() ? more : k ? soft : dir).getChildFile (n_), b, len, 0.891f / peak, sr); // soft keeps its distance to hard
+            }
+            exported = done += 2;
+        }
+    });
 }
 
 juce::AudioProcessorEditor* CiperkiProcessor::createEditor() { return new CiperkiEditor (*this); }

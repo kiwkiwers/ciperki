@@ -11,7 +11,7 @@ class CiperkiProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     CiperkiProcessor();
-    ~CiperkiProcessor() override { stopTimer(); }
+    ~CiperkiProcessor() override { stopTimer(); writer.removeAllJobs (true, 20000); }
 
     void prepareToPlay (double rate, int block) override;
     void releaseResources() override {}
@@ -36,7 +36,7 @@ public:
     // ───────── used by the window (message thread) ─────────
     void setPad (int i, const std::vector<float>&);
     void setGlobals (const std::vector<float>&);
-    void setSequence (const std::vector<float>&, float length);
+    void setPatterns (const std::vector<float>&);
     void setParam (int i, float value);          // plain value, tells the host
     float getParam (int i) const { return params[(size_t) i]->get(); }
     void push (const UiEvent&);
@@ -44,6 +44,9 @@ public:
     const std::deque<cip::HitInfo>& lastHits() const { return tape; }
     static int layoutOf (const std::vector<float>&); // the version that wrote these numbers
     juce::File render (const std::vector<float>& sound, float velocity, const juce::String& name) const; // one hit as a WAV file
+    // a whole kit as WAV files, written in the background: every sound hard, and soft in the same proportion
+    struct KitSound { juce::String name; std::vector<float> sound; }; struct KitDrum { juce::String name; std::vector<KitSound> sounds; };
+    void exportKit (const juce::String& name, std::vector<KitDrum>); std::atomic<int> exported { 0 }, toExport { 0 }; juce::String exportName; // message thread only
     void setJson (const juce::String&);
     juce::String getJson() const { const juce::ScopedLock l (lock); return json; }
 
@@ -54,14 +57,14 @@ public:
 
 private:
     static BusesProperties makeBuses();
-    void apply (const std::vector<float>& numbers, bool withParams, int version = 3);
+    void apply (const std::vector<float>& numbers, bool withParams, int version = 4);
     void timerCallback() override { if (! windowOpen) takeHits(); } // so hits played with the window closed are not lost
     std::vector<float> collect() const;
 
     juce::CriticalSection lock;                  // guards everything below except the event queue
-    juce::String json; std::array<std::vector<float>, cip::kPads> pads; std::vector<float> globals, sequence { 0, 4 };
+    juce::String json; std::array<std::vector<float>, cip::kPads> pads; std::vector<float> globals, patterns;
     std::array<juce::AudioParameterFloat*, cip::kParams> params {};
-    juce::AbstractFifo fifo { 256 }; std::array<UiEvent, 256> events {}; std::deque<cip::HitInfo> tape;
+    juce::AbstractFifo fifo { 256 }; std::array<UiEvent, 256> events {}; std::deque<cip::HitInfo> tape; juce::ThreadPool writer { 1 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CiperkiProcessor)
 };

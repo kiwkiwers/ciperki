@@ -1,5 +1,5 @@
 cmake_minimum_required (VERSION 3.22)
-project (ciperki VERSION 0.3.0 LANGUAGES C CXX)
+project (ciperki VERSION 0.4.0 LANGUAGES C CXX)
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 # no Visual C++ redistributable needed on the machine that runs the plugin
@@ -34,7 +34,7 @@ juce_add_plugin (ciperki
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
 juce_add_binary_data (ciperki_data NAMESPACE data SOURCES
-    ui/index.html ui/model.js ui/host.js ui/engine.js ui/host-grotesk-400.woff2 ui/host-grotesk-500.woff2 plugin/default.json plugin/default.bin)
+    ui/index.html ui/model.js ui/host.js ui/rhythms.js ui/pattern.js ui/engine.js ui/host-grotesk-400.woff2 ui/host-grotesk-500.woff2 plugin/default.json plugin/default.bin)
 
 target_sources (ciperki PRIVATE plugin/Processor.cpp plugin/Editor.cpp plugin/HostKeys.cpp plugin/Library.cpp)
 target_include_directories (ciperki PRIVATE engine)

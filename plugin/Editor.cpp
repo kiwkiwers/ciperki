@@ -27,7 +27,7 @@ CiperkiEditor::CiperkiEditor (CiperkiProcessor& p) : AudioProcessorEditor (p), p
     if (const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) z = juce::jmax (0.6f, juce::jmin (z, d->userBounds.getWidth() * 0.96f / kW, (d->userBounds.getHeight() - 70.0f) / kH));
     setSize (juce::roundToInt (kW * z), juce::roundToInt (kH * z)); proc.windowOpen = true; startTimerHz (60);
 }
-CiperkiEditor::~CiperkiEditor() { stopTimer(); proc.engine->preview = false; proc.windowOpen = false; for (int i = 0; i < cip::kParams; ++i) if (gesture[(size_t) i]) proc.getParameters()[i]->endChangeGesture(); }
+CiperkiEditor::~CiperkiEditor() { stopTimer(); proc.engine->player.ui = 0; proc.windowOpen = false; for (int i = 0; i < cip::kParams; ++i) if (gesture[(size_t) i]) proc.getParameters()[i]->endChangeGesture(); }
 void CiperkiEditor::resized() { if (web) web->setBounds (getLocalBounds()); proc.windowScale = (float) getWidth() / kW; }
 void CiperkiEditor::paint (juce::Graphics& g)
 {
@@ -38,7 +38,7 @@ void CiperkiEditor::paint (juce::Graphics& g)
 std::optional<Web::Resource> CiperkiEditor::resource (const String& path)
 {
     struct F { const char* name; const char* d; int n; const char* type; };
-    static const F files[] = { { "/", data::index_html, data::index_htmlSize, "text/html" }, { "/index.html", data::index_html, data::index_htmlSize, "text/html" }, { "/model.js", data::model_js, data::model_jsSize, "text/javascript" }, { "/host.js", data::host_js, data::host_jsSize, "text/javascript" }, { "/engine.js", data::engine_js, data::engine_jsSize, "text/javascript" }, { "/host-grotesk-400.woff2", data::hostgrotesk400_woff2, data::hostgrotesk400_woff2Size, "font/woff2" }, { "/host-grotesk-500.woff2", data::hostgrotesk500_woff2, data::hostgrotesk500_woff2Size, "font/woff2" } };
+    static const F files[] = { { "/", data::index_html, data::index_htmlSize, "text/html" }, { "/index.html", data::index_html, data::index_htmlSize, "text/html" }, { "/model.js", data::model_js, data::model_jsSize, "text/javascript" }, { "/host.js", data::host_js, data::host_jsSize, "text/javascript" }, { "/rhythms.js", data::rhythms_js, data::rhythms_jsSize, "text/javascript" }, { "/pattern.js", data::pattern_js, data::pattern_jsSize, "text/javascript" }, { "/engine.js", data::engine_js, data::engine_jsSize, "text/javascript" }, { "/host-grotesk-400.woff2", data::hostgrotesk400_woff2, data::hostgrotesk400_woff2Size, "font/woff2" }, { "/host-grotesk-500.woff2", data::hostgrotesk500_woff2, data::hostgrotesk500_woff2Size, "font/woff2" } };
     for (auto& f : files) if (path == f.name)
     {
         const auto* b = reinterpret_cast<const std::byte*> (f.d); if (String (f.type).startsWith ("font")) return Web::Resource { std::vector<std::byte> (b, b + f.n), f.type };
@@ -59,8 +59,9 @@ void CiperkiEditor::fromUi (const var& v)
     else if (k == "pad") proc.setPad (juce::jlimit (0, 15, (int) at (1)), numbers (at (2)));
     else if (k == "glob") proc.setGlobals (numbers (at (1)));
     else if (k == "params") { const auto f = numbers (at (1)); for (int i = 0; i < std::min ((int) f.size(), (int) cip::kParams); ++i) { shown[(size_t) i] = f[(size_t) i]; if (std::abs (proc.getParam (i) - f[(size_t) i]) > 1.0e-4f) proc.setParam (i, f[(size_t) i]); } }
-    else if (k == "seq") proc.setSequence (numbers (at (1)), num (2));
-    else if (k == "preview") proc.engine->preview = (bool) at (1);
+    else if (k == "pats") proc.setPatterns (numbers (at (1)));
+    else if (k == "keys") proc.engine->player.ui = (juce::uint64) (juce::uint32) (int) at (1) | (juce::uint64) (juce::uint32) (int) at (2) << 24;
+    else if (k == "samples") { const auto what = at (1).toString(); if (what == "begin") { kitOut.clear(); kitName = at (2).toString(); } else if (what == "drum") { CiperkiProcessor::KitDrum d; d.name = at (2).toString(); if (auto* l = at (3).getArray()) for (auto& s : *l) if (auto* q = s.getArray(); q != nullptr && q->size() == 2) d.sounds.push_back ({ q->getReference (0).toString(), numbers (q->getReference (1)) }); if (kitOut.size() < 16) kitOut.push_back (std::move (d)); } else if (what == "end") { lastExported = 0; proc.exportKit (kitName, std::move (kitOut)); kitOut.clear(); } }
     else if (k == "hit") proc.push ({ UiEvent::hit, (int) at (1), num (2), 0, (int) at (3) });
     else if (k == "off") proc.push ({ UiEvent::off, (int) at (1), 0, 0, 0 });
     else if (k == "key") proc.push ({ UiEvent::key, (int) at (1), num (3), num (2), (int) at (4) });
@@ -106,8 +107,9 @@ void CiperkiEditor::timerCallback()
     if (const int s = proc.stateVersion; s != version) { version = s; sendState (true); }
 
     juce::Array<var> hits; for (auto& h : proc.takeHits()) hits.add (pack (h));
-    if (! hits.isEmpty() || tick % 2 == 0) { juce::Array<var> m; for (auto& x : e.meter) m.add (x.load()); m.add (e.peakL.load()); m.add (e.peakR.load()); m.add (e.wheelNow.load()); for (auto& x : e.pressNow) m.add (x.load()); auto* o = new juce::DynamicObject(); o->setProperty ("h", hits); o->setProperty ("m", m); o->setProperty ("beat", e.beatNow()); o->setProperty ("time", e.timeNow()); web->emitEventIfBrowserIsVisible ("eng", var (o)); }
+    if (! hits.isEmpty() || tick % 2 == 0) { juce::Array<var> m; for (auto& x : e.meter) m.add (x.load()); m.add (e.peakL.load()); m.add (e.peakR.load()); m.add (e.wheelNow.load()); for (auto& x : e.pressNow) m.add (x.load()); auto* o = new juce::DynamicObject(); o->setProperty ("h", hits); o->setProperty ("m", m); o->setProperty ("beat", e.beatNow()); o->setProperty ("time", e.timeNow()); const auto held = e.player.shown.load(); o->setProperty ("k", juce::Array<var> { (int) (held & 0xffffff), (int) (held >> 24) }); o->setProperty ("z", e.player.salt.load()); web->emitEventIfBrowserIsVisible ("eng", var (o)); }
     if (tick % 2) return;
+    if (const int d = proc.exported, all = proc.toExport; d != lastExported) { lastExported = d; web->emitEventIfBrowserIsVisible ("note", d < all ? "Writing " + String (d) + " of " + String (all) + " samples." : "Saved " + String (all) + " samples in Documents, ciperki, Samples, " + proc.exportName + "."); }
     juce::Array<var> changed; for (int i = 0; i < cip::kParams; ++i) { const float x = proc.getParam (i); if (! gesture[(size_t) i] && std::abs (x - shown[(size_t) i]) > 5.0e-4f) { shown[(size_t) i] = x; changed.add (juce::Array<var> { i, x }); } } if (! changed.isEmpty()) web->emitEventIfBrowserIsVisible ("params", changed);
     if (const bool pl = proc.hostPlaying; pl != playing || std::abs (proc.hostBpm - bpm) > 1.0e-3) { playing = pl; bpm = proc.hostBpm; auto* o = new juce::DynamicObject(); o->setProperty ("playing", playing); o->setProperty ("bpm", bpm > 0 ? bpm : 120.0); web->emitEventIfBrowserIsVisible ("host", var (o)); }
 }

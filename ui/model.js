@@ -139,19 +139,64 @@ let TASTE=null;const setTaste=t=>{TASTE=t};
 const kindOf=p=>{if(p.kind>=0)return p.kind;let b=0,bd=9e9;ROLES.forEach((R,i)=>{const d=dist(p.c,roleSound(R));if(d<bd){bd=d;b=i}});return p.kind=b};
 const KIN={1:[0],5:[13,4],6:[4],7:[11],9:[8,10],10:[9,8],11:[7],13:[5],15:[12],14:[]};           // where to look when nothing of that kind was learned
 const learnedFor=k=>{if(!TASTE)return[];for(const q of[k,...(KIN[k]||[])])if(TASTE.by[q]?.length)return TASTE.by[q];return[]};
+/* one idea for a corner. Whatever is held or was chosen by hand stays */
+function idea(pad,i,wild,r,own){const c=pad.c,kind=kindOf(pad);let s=variant(c,i%2?1:-1,i<2?1:-1,wild,r,kind,pad.ch);if(pad.pick?.tx&&wild<.5)Object.assign(s,{tx:c.tx,tx2:c.tx2,tb:c.tb});if(pad.pick?.bk&&wild<.5&&s.bk!==c.bk)dressSound(s,{bk:c.bk,bk2:c.bk2,bb:c.bb});if(own.length&&r()<.35+.65*TASTE.lean){const t=TASTE.lean*(.25+.5*r())*(.6+.4*wild);s=mixS([s,own[r()*own.length|0]],[1-t,t]);s.b=unitB(s.b)}
+ for(const k in pad.hold||{})if(pad.hold[k])for(const q of PARTKEYS[k])s[q]=q==='m'||q==='b'?c[q].slice():c[q];return s}
+const ownFor=pad=>TASTE&&TASTE.lean>0?learnedFor(kindOf(pad)):[];
+/* the quick way: judged by its numbers, without listening. Kits are born with it */
 function rollPad(pad,wild,r=Math.random){
- const own=TASTE&&TASTE.lean>0?learnedFor(kindOf(pad)):[];
- renew(pad);const c=pad.c,kind=kindOf(pad),ref=c.boom*1.1+c.body+c.smack*.6+c.air*.7+c.click*.3,kept=[];
+ const own=ownFor(pad);
+ renew(pad);const c=pad.c,ref=c.boom*1.1+c.body+c.smack*.6+c.air*.7+c.click*.3,kept=[];
  for(let i=0;i<4;i++){
   if(pad.lock[i]){kept.push(pad.v[i]);continue}
-  const dx=i%2?1:-1,dy=i<2?1:-1;let best,bs=-1e9;
-  for(let n=0;n<10;n++){let s=variant(c,dx,dy,wild,r,kind,pad.ch);if(pad.pick?.tx&&wild<.5)Object.assign(s,{tx:c.tx,tx2:c.tx2,tb:c.tb});if(pad.pick?.bk&&wild<.5&&s.bk!==c.bk)dressSound(s,{bk:c.bk,bk2:c.bk2,bb:c.bb});if(own.length&&r()<.35+.65*TASTE.lean){const t=TASTE.lean*(.25+.5*r())*(.6+.4*wild);s=mixS([s,own[r()*own.length|0]],[1-t,t]);s.b=unitB(s.b)}
-   for(const k in pad.hold||{})if(pad.hold[k])for(const q of PARTKEYS[k])s[q]=q==='m'||q==='b'?c[q].slice():c[q];const q=score(s,c,wild,ref)+.5*Math.min(1,...kept.map(k=>dist(k,s)));if(q>bs){bs=q;best=s}}
+  let best,bs=-1e9;
+  for(let n=0;n<10;n++){const s=idea(pad,i,wild,r,own),q=score(s,c,wild,ref)+.5*Math.min(1,...kept.map(k=>dist(k,s)));if(q>bs){bs=q;best=s}}
   pad.v[i]=best;kept.push(best)}
  renamePad(pad)}
 /* near Wild a roll also dresses the drum in effects, unless they were set by hand */
 const FXK=['ring','drive','crush','squash'];
 function rollFx(p,wild,r=Math.random){if(p.fxBy==='hand'||wild<.66)return;FXK.forEach(k=>p[k]=0);p.fxBy='roll';const n=r()<.25?0:r()<.7?1:2,u=(wild-.5)*1.6;for(let i=0;i<n;i++){const k=FXK[r()*4|0];p[k]=clamp(.12+u*(.15+.75*r()));if(k==='drive')p.drvK=r()*5|0;if(k==='crush')p.crK=r()<.5?1:0;if(k==='ring'){p.ringP=[-1,-.5,0,.32,.585,1,1.46,2][r()*8|0];p.ring*=.8}}}
+/* ───────── Roll listens: every idea is played quietly inside and judged by how it sounds. hear() gives the numbers of engine/Hear.h ───────── */
+const HL=0,HB=1,HT=2,HLOW=3,HA=4,HN=5,HH=6,HP=8;
+/* how different two hits sound, in dB. Quiet parts count less */
+const apart=(a,b)=>{let s=0,w=0;for(let i=HP;i<a.length;i++){const m=Math.max(a[i],b[i])+60;if(m<=0)continue;s+=Math.abs(a[i]-b[i])*m;w+=m}return w?s/w:0};
+/* a sound the way this drum would play it, with its effects */
+const flatEar=(p,s)=>flatOne(s,p.ch,p.flt,p.res,{a:FYK.map(k=>p[k]||0),ringP:p.ringP,drvK:p.drvK,crK:p.crK,fltK:p.fltK,gen:4});
+const AIM=wild=>5.5+9.5*wild;
+function heardAlone(f,C,i,wild){const dx=i%2?1:-1,dy=i<2?1:-1,aim=AIM(wild),d=apart(f,C);
+ return-Math.max(0,C[HL]-3-f[HL])*.45-Math.max(0,f[HL]-C[HL]-4)*.2-Math.max(0,-30-f[HL])*.3-Math.max(0,f[HH]-Math.max(C[HH]+4,-6))*.18-Math.max(0,d-aim*1.8)/aim-Math.max(0,.2-dy*(f[HB]-C[HB]))*.7-Math.max(0,.2-dx*(f[HT]-C[HT]))*.45}
+/* a generator, so the window can do it a little at a time. Gives back what the drum should become */
+function*listenRoll(pad,wild,hear,r=Math.random){
+ const w={...pad,c:copy1(pad.c),v:pad.v.map(copy1),n:pad.n.slice(),own:pad.own.map((o,i)=>pad.lock[i]?o:0)};renew(w);rollFx(w,wild,r);
+ const own=ownFor(w),ear=s=>Float32Array.from(hear(flatEar(w,s))),C=ear(w.c),aim=AIM(wild);yield;
+ const L=[];for(let i=0;i<4;i++){L.push([]);if(w.lock[i]){L[i].push({s:w.v[i],f:ear(w.v[i]),q:0});yield;continue}for(let n=0;n<10;n++){const s=idea(w,i,wild,r,own),f=ear(s);L[i].push({s,f,q:heardAlone(f,C,i,wild)+.9*Math.min(1,apart(f,C)/aim)});yield}}
+ const pick=L.map(l=>l.reduce((a,b)=>b.q>a.q?b:a));for(let turn=0;turn<3;turn++){let moved=false;for(let i=0;i<4;i++){let b=pick[i],bs=-1e9;for(const o of L[i]){let m=1;for(let j=0;j<4;j++)if(j!==i)m=Math.min(m,apart(o.f,pick[j].f)/aim);const q=o.q+1.6*m;if(q>bs+1e-6){bs=q;b=o}}if(b!==pick[i]){pick[i]=b;moved=true}}if(!moved)break}
+ w.v=pick.map(o=>o.s);const used=w.n.filter((n,i)=>n&&(w.lock[i]||w.own[i]));pick.forEach((o,i)=>{if(w.lock[i]&&w.n[i]||w.own[i])return;w.n[i]=heardName(o,{s:w.c,f:C},used);used.push(w.n[i])});
+ const o={c:w.c,v:w.v,n:w.n,own:w.own,gen:w.gen,fxBy:w.fxBy,drvK:w.drvK,crK:w.crK,ringP:w.ringP};for(const k of FXK)o[k]=w[k];return o}
+/* the same for a single thing: one part, one value or one effect. Everything else about the drum stays, in the middle and in every corner that is not kept */
+const ONLY={mat:['mat','m','sh'],at:['at','b']};
+function rollOneFx(p,k,wild,r){const u=()=>clamp(.1+(.25+.55*wild)*r()**.8),o={};
+ if(k==='ring'){o.ring=u()*.9;o.ringP=[-1,-.415,0,.3219,.585,1,1.4634,2][r()*8|0]}else if(k==='drive'){o.drive=u();o.drvK=r()*5|0}else if(k==='crush'){o.crush=u();o.crK=r()<.5?1:0}else if(k==='squash')o.squash=u();
+ else if(k==='flt'){o.fltK=r()<.2+.3*wild?1:0;o.flt=o.fltK?-(.25+.45*r()):(r()<.65?-1:1)*(.08+(.2+.4*wild)*r());if(o.fltK){o.open=.3+.6*r();o.res=.2+.6*r()}}else if(k==='res'||k==='open')o[k]=clamp(r()*(.5+.5*wild));
+ else if(k==='echo'){o.echo=.1+(.2+.4*wild)*r();o.echoT=r()*8|0}else if(k==='space')o.space=clamp(.5+gauss(r)*(.2+.3*wild));else if(k==='att'||k==='sus')o[k]=clamp((r()<.5?-1:1)*(.15+(.25+.6*wild)*r()),-1,1);
+ return o}
+function*listenOnly(pad,what,wild,hear,r=Math.random){
+ const w={...pad,c:copy1(pad.c),v:pad.v.map(copy1),n:pad.n.slice(),tw:{...pad.tw},ch:pad.ch};renew(w);const ear=(p,s)=>Float32Array.from(hear(flatEar(p,s))),was=ear(w,w.c),aim=3+6*wild;yield;
+ const fine=f=>-Math.max(0,was[HL]-3-f[HL])*.45-Math.max(0,f[HL]-was[HL]-5)*.2-Math.max(0,-30-f[HL])*.3-Math.max(0,f[HH]-Math.max(was[HH]+4,-6))*.18;
+ if(FYK.includes(what)||what in{flt:1,res:1,echo:1}){let b,bs=-1e9;for(let n=0;n<(what==='echo'||what==='space'?1:10);n++){const o=rollOneFx(w,what,wild,r),f=ear({...w,...o},w.c),q=fine(f)+Math.min(1,apart(f,was)/aim)-Math.max(0,apart(f,was)-aim*2.2)/aim;if(q>bs){bs=q;b=o}yield}if(FXK.includes(what))b.fxBy='hand';return b}
+ const keys=PARTKEYS[what]||ONLY[what]||[what],own=ownFor(w),put=(s,o)=>{const q=copy1(s);for(const k of keys)q[k]=k==='m'||k==='b'?o[k].slice():o[k];return q};for(const k of keys)delete w.tw[k];
+ let c=w.c,bs=-1e9,C=was;
+ for(let n=0;n<14;n++){const s=put(w.c,variant(w.c,0,0,wild,r,kindOf(w),w.ch)),f=ear(w,s),d=apart(f,was),q=fine(f)+1.4*Math.min(1,d/aim)-Math.max(0,d-aim*2)/aim;if(q>bs){bs=q;c=s;C=f}yield}
+ const kept=[C];w.c=c;const used=w.n.filter((n,i)=>w.lock[i]||w.own[i]);
+ for(let i=0;i<4;i++){if(w.lock[i]){kept.push(ear(w,w.v[i]));yield;continue}let b=w.v[i],bf=null;bs=-1e9;for(let n=0;n<6;n++){const s=put(w.v[i],idea({...w,hold:{}},i,wild,r,own)),f=ear(w,s),q=fine(f)+1.2*Math.min(1,...kept.map(g=>apart(f,g)/aim));if(q>bs){bs=q;b=s;bf=f}yield}w.v[i]=b;kept.push(bf);if(!w.own[i]){w.n[i]=heardName({s:b,f:bf},{s:c,f:C},used);used.push(w.n[i])}}
+ return{c:w.c,v:w.v,n:w.n,tw:w.tw,gen:w.gen}}
+const copy1=s=>({...s,m:s.m.slice(),b:s.b.slice()});
+/* named after what stands out to the ear, then after what it is made of. The sides of the map already say brighter and longer, so those words come last */
+function heardName(o,c,used){const{s,f}=o,C=c.f,a=c.s,tone=1-Math.min(1,Math.max(f[HN],C[HN])*1.4),pd=(s.boom>s.body?1.35*(s.bp-a.bp):5.5*(s.p-a.p))*12;
+ const l=[[Math.abs(f[HB]-C[HB])/.95,f[HB]>C[HB]?'Brighter':'Darker'],[Math.abs(f[HT]-C[HT])/1.3,f[HT]>C[HT]?'Longer':'Shorter'],[Math.min(3,Math.abs(Math.max(-24,f[HLOW])-Math.max(-24,C[HLOW]))/4.5),f[HLOW]>C[HLOW]?'Boomier':'Thinner'],[Math.min(3,Math.abs(f[HA]-C[HA])/5),f[HA]>C[HA]?'Sharper':'Softer'],[Math.abs(f[HN]-C[HN])/.14,f[HN]>C[HN]?'Noisier':'Purer'],[Math.min(3,Math.abs(pd)/4)*tone,pd>0?'Higher':'Deeper'],[f[HH]>-5&&f[HH]>C[HH]+5?1.5:0,'Biting'],
+  [s.w-a.w>.15?(s.w-a.w)*4*tone:0,'Warped'],[s.mb-a.mb>.2?(s.mb-a.mb)*4:0,'Flammed'],[Math.abs(s.mat-a.mat)*4.2*tone*(s.body>.3?1:.3),s.mat<.28?'Skin-like':s.mat<.68?'Wooden':'Metallic'],
+  [(s.tx|0)!==(a.tx|0)&&s.air>.25?1.1+f[HN]:0,TXW[s.tx|0]],[(s.bk|0)!==(a.bk|0)&&s.body>.3?1.2+tone:0,BKW[s.bk|0]]].sort((x,y)=>y[0]-x[0]);
+ return(l.find(e=>!used.includes(e[1]))||l[0])[1]}
 const renamePad=pad=>{const used=[];pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])used.push(pad.n[i])});pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])return;pad.n[i]=nameIt(s,pad.c,used);used.push(pad.n[i])})};
 /* what one note does: gate cuts the drum when the note ends, rolls is 0 (off), -1 (while held) or how many */
 const NOTE0={gate:false,rolls:0,rate:3,acc:0,pit:0,lev:0,back:0,len:0};
@@ -183,12 +228,14 @@ const KITS=[
  {n:'Breakneck',ch:[.62,.1,.28],wild:.7,r:R_.breakn,g:5,air:.2,fin:.7,dust:.08,bpm:176,bg:'#463238'}];
 /* "boom.9 tx=foil drvK4" → sound numbers, and what belongs to the drum itself */
 function recipe(R,line){const s=roleSound(R),p={};s.hb=.2;s.sl=.5;s.bc=.35;s.tx=0;s.tc=.4;for(const w of line.split(' ')){const m=w.match(/^([a-z]+(?:2|K)?)(=)?([a-z]+|[\d.]+)$/),k=m[1],v=m[2]?(k[0]==='t'?TX[m[3]]:BK[m[3]]):+m[3];if(k in s)s[k]=v;else p[k]=v}if(!/ tc|^tc/.test(line))s.tc=TCH[s.tx];s.m=modesOf(s);s.b=genBands(s.at);return[s,p]}
+/* the kits' corners, chosen by ear: a seed and four names per drum. Written by make-corners.js */
+const CORNERS=[[[15,"Noisier,Tonal,Deeper,Purer"],[77,"Metallic,Brighter,Noisier,Purer"],[115,"Thinner,Noisier,Hissing,Darker"],[179,"Thinner,Longer,Darker,Boomier"],[218,"Hissing,Boomier,Darker,Purer"],[261,"Deeper,Boomier,Darker,Tonal"],[347,"Sharper,Purer,Darker,Boomier"],[369,"Metallic,Brighter,Deeper,Darker"],[407,"Flanged,Metallic,Tonal,Noisier"],[487,"Metallic,Thinner,Deeper,Tonal"],[514,"Metallic,Noisier,Boomier,Deeper"],[568,"Higher,Longer,Metallic,Deeper"],[634,"Shorter,Higher,Skin-like,Unreal"],[654,"Shorter,Brighter,Darker,Boomier"],[728,"Brighter,Noisier,Deeper,Tonal"],[772,"Shorter,Skin-like,Tonal,Deeper"]],[[1017,"Noisier,Longer,Wooden,Deeper"],[1065,"Noisier,Longer,Shorter,Metallic"],[1123,"Thinner,Brighter,Wooden,Deeper"],[1169,"Higher,Noisier,Boomier,Darker"],[1215,"Higher,Longer,Darker,Deeper"],[1298,"Purer,Glassy,Darker,Flanged"],[1346,"Sharper,Purer,Darker,Boomier"],[1385,"Metallic,Longer,Deeper,Skin-like"],[1409,"Metallic,Higher,Deeper,Purer"],[1490,"Thinner,Metallic,Shorter,Deeper"],[1517,"Higher,Wooden,Boomier,Deeper"],[1568,"Higher,Metallic,Deeper,Tonal"],[1621,"Shorter,Wooden,Skin-like,Deeper"],[1664,"Noisier,Brighter,Darker,Tonal"],[1706,"Thinner,Flanged,Breathy,Metallic"],[1754,"Unreal,Higher,Boomier,Skin-like"]],[[2002,"Noisier,Higher,Metallic,Wooden"],[2090,"Higher,Noisier,Natural,Skin-like"],[2102,"Purer,Brighter,Flanged,Longer"],[2165,"Purer,Flanged,Darker,Sharper"],[2213,"Sharper,Higher,Deeper,Longer"],[2277,"Noisier,Longer,Shorter,Deeper"],[2303,"Purer,Thinner,Sharper,Longer"],[2366,"Skin-like,Natural,Deeper,Darker"],[2419,"Shorter,Wooden,Brighter,Noisier"],[2457,"Thinner,Wooden,Metallic,Deeper"],[2531,"Natural,Longer,Boomier,Metallic"],[2562,"Natural,Unreal,Metallic,Deeper"],[2638,"Natural,Skin-like,Wooden,Higher"],[2651,"Brighter,Thinner,Shorter,Purer"],[2728,"Thinner,Higher,Metallic,Longer"],[2780,"Wet,Skin-like,Shorter,Wooden"]],[[3008,"Metallic,Tonal,Unreal,Noisier"],[3053,"Tonal,Brighter,Metallic,Natural"],[3109,"Noisier,Brighter,Darker,Warped"],[3161,"Noisier,Flanged,Darker,Wet"],[3243,"Purer,Biting,Darker,Boomier"],[3271,"Skin-like,Longer,Darker,Boomier"],[3303,"Brighter,Higher,Darker,Deeper"],[3358,"Brighter,Higher,Boomier,Deeper"],[3416,"Thinner,Natural,Noisier,Skin-like"],[3485,"Thinner,Brighter,Deeper,Metallic"],[3504,"Higher,Noisier,Tonal,Deeper"],[3558,"Higher,Natural,Darker,Boomier"],[3644,"Skin-like,Higher,Boomier,Deeper"],[3674,"Purer,Thinner,Flanged,Darker"],[3721,"Thinner,Brighter,Boomier,Noisier"],[3753,"Noisier,Tonal,Boomier,Darker"]],[[4006,"Noisier,Brighter,Hissing,Tonal"],[4089,"Breathy,Noisier,Warped,Tonal"],[4141,"Thinner,Flanged,Darker,Purer"],[4193,"Noisier,Brighter,Deeper,Tonal"],[4203,"Hissing,Longer,Purer,Darker"],[4269,"Purer,Tinny,Darker,Boomier"],[4343,"Shorter,Noisier,Purer,Longer"],[4389,"Tonal,Metallic,Deeper,Longer"],[4446,"Noisier,Hissing,Tonal,Purer"],[4479,"Noisier,Thinner,Metallic,Deeper"],[4501,"Tonal,Higher,Boomier,Metallic"],[4558,"Higher,Unreal,Metallic,Boomier"],[4622,"Shorter,Metallic,Unreal,Boomier"],[4694,"Brighter,Purer,Deeper,Boomier"],[4709,"Thinner,Brighter,Wooden,Natural"],[4794,"Skin-like,Noisier,Deeper,Metallic"]],[[5035,"Deeper,Thinner,Metallic,Tonal"],[5065,"Metallic,Tonal,Shorter,Deeper"],[5133,"Thinner,Flanged,Darker,Metallic"],[5170,"Boomier,Longer,Darker,Noisier"],[5201,"Higher,Longer,Darker,Deeper"],[5298,"Sharper,Longer,Darker,Boomier"],[5309,"Purer,Longer,Boomier,Darker"],[5369,"Noisier,Warped,Skin-like,Boomier"],[5416,"Warped,Metallic,Deeper,Tonal"],[5467,"Thinner,Metallic,Flanged,Deeper"],[5528,"Metallic,Higher,Boomier,Tonal"],[5564,"Boomier,Longer,Darker,Deeper"],[5605,"Purer,Noisier,Boomier,Tonal"],[5670,"Skin-like,Boomier,Darker,Purer"],[5701,"Higher,Tonal,Boomier,Deeper"],[5782,"Skin-like,Longer,Boomier,Darker"]]];
 function makeKit(i){
  const K=KITS[i],r=rng(71+i*13),pads=ROLES.map((R,j)=>{
   const[s,own]=recipe(R,K.r[j]),ch=K.ch.map(v=>Math.max(.01,v+(r()-.5)*.24)),t=ch[0]+ch[1]+ch[2],p=newPad(R[0],s,ch.map(v=>v/t));
   p.pan=[.5,.5,.5,.52,.6,.62,.36,.42,.36,.62,.66,.33,.68,.4,.5,.3][j];p.lvl=[.92,.9,.85,.78,.6,.58,.5,.65,.8,.78,.72,.62,.55,.6,.65,.52][j];p.width=[.4,.2,.5,.6,.5,.7,.7,.5,.5,.5,.5,.5,.6,.85,.6,.85][j];p.space=[.35,.15,.5,.55,.4,.5,.5,.6,.5,.5,.55,.6,.6,.5,.6,.65][j];
   Object.assign(p,own);if(j===4||j===5)p.choke=1;p.kind=j;
-  rollPad(p,K.wild,r);return p});
+  const q=CORNERS[i]?.[j];rollPad(p,K.wild,q?rng(q[0]):r);if(q)p.n=q[1].split(',');return p});
  pads[2].pos=[.62,.4];pads[2].sc=.09;pads[4].sc=.1;
  pads[2].mods=[{s:4,d:'tail',a:.4}];pads[4].mods=[{s:4,d:'tail',a:.35},{s:3,d:'air',a:.25}];pads[0].mods=[{s:6,d:'smack',a:.25}];pads[14].mods=[{s:0,d:'p',a:.3}];
  pads.forEach(p=>p.mods.push({s:7,d:'x',a:.6}));                 // press harder after the hit and it slides toward its longer side
@@ -267,4 +314,4 @@ const flatOne=(s,ch,flt=0,res=0,fx={})=>flatPad({aflt:flt,ares:res,afx:fx.a,ring
 function flatGlob(S){const o=[S.key,S.scale,S.dpad,S.rep?1:0,S.keys,S.bpm,S.bend||2,0],pad24=a=>{while(a.length<24)a.push(0);o.push(...a)};const[a,b,e,d,s,f,t,q,w]=S.src;pad24([a.shape,RATES[a.rate][1]]);pad24([b.shape,RATES[b.rate][1]]);pad24([e.len,Math.min(8,e.pts.length),...e.pts.slice(0,8).flat()]);pad24([d.speed]);pad24([s.v.length,...s.v.slice(0,16)]);pad24([f.pad,f.rel]);pad24([t.by,t.curve,t.max]);pad24([q.curve]);pad24([w.smooth]);return o}
 /* the values a DAW can automate: 11 per drum, then 4 for the kit, then filter, resonance and echo per drum */
 const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);for(const p of S.pads)o.push(p.flt||0,p.res||0,p.echo||0);o.push(S.spring||0);for(const p of S.pads)o.push(...FYK.map(k=>p[k]||0));return o};
-if(typeof module!=='undefined')Object.assign(module.exports,{freshState,EX,TEX,BOD,TX,BK,FYK,ING,ingredients,dress,startOf,swap,choose,renew,rollFx,mixS,upPad,impModes,makeKit,recipe,soundAt,flatPad,flatGlob,flatParams,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS,HAND,renew,kindOf});
+if(typeof module!=='undefined')Object.assign(module.exports,{freshState,EX,TEX,BOD,TX,BK,FYK,ING,ingredients,dress,startOf,swap,choose,renew,rollFx,mixS,upPad,impModes,makeKit,recipe,soundAt,flatPad,flatGlob,flatParams,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,listenRoll,listenOnly,heardAlone,heardName,apart,AIM,CORNERS,rng,flatEar,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS,HAND,renew,kindOf});

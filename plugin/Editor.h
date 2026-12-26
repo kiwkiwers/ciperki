@@ -26,7 +26,7 @@ private:
     void sendOut (const juce::String& kind, const juce::String& name, const juce::var& what, bool drag);
     static juce::var pack (const cip::HitInfo&);
 
-    CiperkiProcessor& proc; juce::ComponentBoundsConstrainer shape; std::unique_ptr<juce::WebBrowserComponent> web;
+    CiperkiProcessor& proc; juce::ComponentBoundsConstrainer shape; std::unique_ptr<juce::WebBrowserComponent> web; std::vector<CiperkiProcessor::KitDrum> kitOut; juce::String kitName; int lastExported = 0;
     std::array<float, cip::kParams> shown {}; std::array<juce::uint32, cip::kParams> gesture {}; int version = 0, tick = 0; bool ready = false, playing = false; double bpm = -1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CiperkiEditor)
