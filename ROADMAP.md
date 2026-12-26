@@ -8,6 +8,20 @@
 4. **Roll only this.** Right-click any bar, a part or an effect, to roll just that one. Works on one drum or the whole kit. What is locked or protected stays.
 5. **Save the kit as samples.** All 16 drums as WAV files in one folder, soft and hard, with their variations, ready for a Drum Rack or another project.
 
+## After that: the sequencer
+
+There is a playable sketch. ciperki would play patterns, not only hits.
+
+- **Its own page, Pattern.** The Sound page keeps a small strip next to Last hits: what is playing, which pattern, Swing, Density and Roll.
+- **Four patterns, one octave each** (C3, C4, C5, C6). C plays the whole pattern, the other 11 notes play one lane each, for as long as you hold them. Lanes from different patterns can play together.
+- **Every lane has its own length, step and timing**, so lanes can drift past each other.
+- **Every step** has a strength, up to 8 splits, a chance, and its own spot on the drum's map.
+- **Rhythms**: our grooves and 106 rhythms from around the world, each with a short story. Low strokes go to low drums, high strokes to high ones. Use them for a whole pattern or for one lane.
+- **Save** whole patterns and single lanes, and use them in any project.
+- **Roll** for patterns, from Safe to Wild. Grooves from recordings become patterns.
+
+Left out of what świeżo has: smoothing, bipolar and depth, curve shapes, other step orders, the line tool.
+
 ## Built in 0.3
 
 - **Every drum on its own output**, with one click, named after the drums.
@@ -39,4 +53,3 @@ The library, dragging hits and grooves into Live, protecting drums, note length,
 - **Unstable circuit** as a sound model. The Digital noise comes close.
 - **Landscape, Slow spring, Zip and Wandering wave** as sound models. Heard as sketches, not picked.
 - **MIDI learn.** Live can already map knobs to ciperki's controls.
-- **A full step sequencer.** Live's clips do this better.
