@@ -10,6 +10,15 @@ Nothing here is built yet. The order is the suggested one.
 6. **Pitch bend, mod wheel and pressure.** All three are ignored today. Pressure should be able to slide a drum across its map.
 7. **A filter and an echo per drum.** The filter should be a target for the modulators.
 
+8. **Turn a recording into one-shots.** Drop in a drum loop or a whole recording, of any length. Today the import expects one hit and only reads the first four seconds.
+   - Find every hit, and tell kicks, snares, hats, toms, claps, cymbals and percussion apart by how they sound.
+   - Group hits that are the same drum, and pick the cleanest one of each: the least covered by other drums.
+   - Rebuild each as a drum on the matching pad, kick on Kick, snare on Snare. As now, no audio from the file is kept.
+   - Use the other hits of the same drum as the corners of its map, so sliding moves between ways it was really played.
+   - Show what was found before anything is replaced: hear each one, correct a wrong label, leave some out, send one to another pad.
+   - Works best on drums alone. Hits that always sound together (a hat on every kick) and full songs are the hard cases to test.
+9. **Feed it a break.** Builds on 8: also keep the groove, with its timing and how hard each hit was, tied to Live's tempo and draggable as a MIDI clip (see 2). The break then plays with rebuilt drums, so it can change speed without stretching, and be morphed or rerolled while it runs.
+
 Carried over from earlier:
 
 - **Learn from a sample folder**, so Roll starts from the kind of drums you already like.
