@@ -1,7 +1,7 @@
 /* Where the sound comes from. Inside the plugin that is the native engine; in a browser it is the same engine as
    WebAssembly, running in an audio worklet. The interface only talks to Host and never knows which one it has. */
 'use strict';
-const HitInfo=a=>{const s={};KEYS.forEach((k,i)=>s[k]=a[8+i]);s.m=a.slice(24,60);s.b=a.slice(60,76);return{pad:a[0],vel:a[1],X:a[2],Y:a[3],dur:a[4],from:a[5]>=0?[a[5],a[6]]:null,n:a[7],semis:a[76]>500?a[76]-1000:null,flt:a[77]||0,res:a[78]||0,s}};
+const HitInfo=a=>{const s={};KEYS.forEach((k,i)=>s[k]=a[8+i]);s.m=a.slice(24,60);s.b=a.slice(60,76);EX.forEach((k,i)=>s[k]=a[76+i]);return{pad:a[0],vel:a[1],X:a[2],Y:a[3],dur:a[4],from:a[5]>=0?[a[5],a[6]]:null,n:a[7],semis:a[88]>500?a[88]-1000:null,flt:a[89]||0,res:a[90]||0,fx:a.slice(91,100),s}};
 const wasmBytes=()=>Uint8Array.from(atob(CK_WASM),c=>c.charCodeAt(0));
 const wasmImports={env:{emscripten_notify_memory_growth(){}},wasi_snapshot_preview1:{proc_exit(){},fd_write:()=>0,fd_close:()=>0,fd_seek:()=>0}};
 /* one engine instance with a message interface; shared by the worklet and the fallback */
@@ -10,7 +10,7 @@ function EngineBox(mod,sr,imports,post){
  return{msg(d){const put=a=>F(e.ck_in(),a.length).set(a);
    switch(d[0]){case'pad':put(d[2]);e.ck_pad(d[1]);break;case'glob':put(d[1]);e.ck_glob();break;case'params':put(d[1]);e.ck_params(d[1].length);break;case'param':e.ck_param(d[1],d[2]);break;case'seq':put(d[1]);e.ck_seq(d[1].length/3,d[2]);break;case'preview':e.ck_preview(d[1]?1:0);break;
     case'hit':e.ck_hit(d[1],d[2],d[3]||0);break;case'off':e.ck_off(d[1]);break;case'snip':{const x=d[1];for(let i=0;i<x.length||!i;i+=4000){const c=x.subarray(i,i+4000);put(c);e.ck_snip(x.length,d[2],i,c.length)}break}case'key':e.ck_key(d[1],d[2],d[3],d[4]);break;case'keyoff':e.ck_keyoff(d[1]);break;case'hear':put(d[1]);e.ck_pad(16);e.ck_audition(.9);break}},
-  run(L,R){const n=L.length;e.ck_process(n,0,0,0);L.set(F(e.ck_left(),n));R.set(F(e.ck_right(),n));const h=[];while(e.ck_pop())h.push(Array.from(F(e.ck_info(),79)));since+=n;if(h.length||since>sr/30){e.ck_meters();post({h,m:Array.from(F(e.ck_info(),35)),beat:e.ck_beat(),time:e.ck_time()});since=0}}}}
+  run(L,R){const n=L.length;e.ck_process(n,0,0,0);L.set(F(e.ck_left(),n));R.set(F(e.ck_right(),n));const h=[];while(e.ck_pop())h.push(Array.from(F(e.ck_info(),100)));since+=n;if(h.length||since>sr/30){e.ck_meters();post({h,m:Array.from(F(e.ck_info(),35)),beat:e.ck_beat(),time:e.ck_time()});since=0}}}}
 const Host=(()=>{
  const J=window.__JUCE__&&window.__JUCE__.backend,H={plugin:!!J,on:{},beat0:0,time0:0,at:performance.now(),bpm:120,running:false,daw:false};let send=()=>{},last={pads:[],glob:'',seq:'',par:null};
  H.beat=()=>H.beat0+(H.running?(performance.now()-H.at)/60000*H.bpm:0);H.time=()=>H.time0+(H.running?(performance.now()-H.at)/1000:0);
@@ -18,7 +18,7 @@ const Host=(()=>{
  /* sends only what changed since last time */
  H.sync=S=>{S.pads.forEach((p,i)=>{const f=flatPad(p,S.pads),j=f.join();if(last.pads[i]!==j){last.pads[i]=j;send(['pad',i,f])}});const g=flatGlob(S),gj=g.join();if(gj!==last.glob){last.glob=gj;send(['glob',g])}const sk=S.groove+'|'+(S.groove<0&&S.own?S.own.n+S.own.ev.length+S.own.len+S.own.ev[0]:'');if(last.seq!==sk){last.seq=sk;const q=flatSeq(S);send(['seq',q.ev.flat(),q.len])}
   const p=flatParams(S);if(!last.par)send(['params',p]);else p.forEach((v,i)=>{if(Math.abs(v-last.par[i])>1e-5)send(['param',i,v])});last.par=p;if(!H.daw)H.bpm=S.bpm};
- H.hit=(i,v,held)=>send(['hit',i,v,held?1:0]);H.off=i=>send(['off',i]);H.key=(i,s,v,n)=>send(['key',i,s,v,n]);H.keyoff=n=>send(['keyoff',n]);H.preview=on=>send(['preview',on]);H.hear=(s,ch,f,q)=>send(['hear',flatOne(s,ch,f,q)]);const b64=u=>{let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t)};
+ H.hit=(i,v,held)=>send(['hit',i,v,held?1:0]);H.off=i=>send(['off',i]);H.key=(i,s,v,n)=>send(['key',i,s,v,n]);H.keyoff=n=>send(['keyoff',n]);H.preview=on=>send(['preview',on]);H.hear=(s,ch,f,q,x)=>send(['hear',flatOne(s,ch,f,q,x)]);const b64=u=>{let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t)};
  H.snip=(x,sr)=>{if(!J)return send(['snip',Float32Array.from(x),sr]);const q=new Int16Array(x.length);for(let i=0;i<x.length;i++)q[i]=clamp(x[i],-1,1)*32767;send(['snip',b64(new Uint8Array(q.buffer)),sr])};
  /* a hit as audio or a groove as MIDI, dragged out of the window (drag) or just written to disk */
  H.out=(kind,name,data,drag)=>J&&J.emitEvent('ui',['out',kind,name,kind==='midi'?b64(data):data,drag?1:0]);H.save=j=>J&&J.emitEvent('ui',['save',j]);H.space=()=>J&&J.emitEvent('ui',['space']);H.size=z=>J&&J.emitEvent('ui',['size',z]);H.start=()=>{};
@@ -45,7 +45,7 @@ const Host=(()=>{
  let M=null;const F=(p,n)=>new Float32Array(M.memory.buffer,p,n),tick=()=>new Promise(r=>setTimeout(r));
  const ear=async()=>{if(!M){const{instance}=await WebAssembly.instantiate(wasmBytes(),wasmImports);M=instance.exports;M._initialize&&M._initialize()}};
  const run=async(step,progress)=>{let q=0;while(q<1){const t=performance.now();while(q<1&&performance.now()-t<14)q=step();progress&&progress(q);await tick()}};
- const read=p=>{const a=Array.from(F(p,68)),s={};KEYS.forEach((k,i)=>s[k]=a[i]);s.m=a.slice(16,52);s.b=a.slice(52,68);return s};
+ const read=p=>{const a=Array.from(F(p,80)),s={};KEYS.forEach((k,i)=>s[k]=a[i]);s.m=a.slice(16,52);s.b=a.slice(52,68);EX.forEach((k,i)=>s[k]=a[68+i]);return s};
  const give=(x,most)=>{const n=Math.min(x.length,most),p=M.ck_sample(n);F(p,n).set(x.subarray(0,n))};
  H.match=async(x,sr,progress)=>{await ear();give(x,Math.floor(sr*4));if(!M.ck_match_begin(sr))return null;await run(()=>M.ck_match_step(),progress);return read(M.ck_match_result())};
  /* what is in this recording? x is mono at 48 kHz */

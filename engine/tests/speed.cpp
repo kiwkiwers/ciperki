@@ -5,10 +5,12 @@
 #include <vector>
 int main (int argc, char** argv)
 {
-    std::vector<float> f (508 * 16); FILE* p = argc > 1 ? std::fopen (argv[1], "rb") : nullptr;
+    std::vector<float> f ((size_t) cip::kPadFlat * 16); FILE* p = argc > 1 ? std::fopen (argv[1], "rb") : nullptr;
     if (p == nullptr || std::fread (f.data(), 4, f.size(), p) != f.size()) { std::puts ("give me plugin/default.bin"); return 1; }
-    std::fclose (p); static cip::Engine e; e.prepare (48000);
-    for (int i = 0; i < 16; ++i) { e.pad[i].back().read (f.data() + 508 * i); e.pad[i].publish(); }
+    static cip::Engine e; e.prepare (48000);
+    for (int i = 0; i < 16; ++i) { e.pad[i].back().read (f.data() + cip::kPadFlat * i); e.pad[i].publish(); }
+    std::vector<float> rest ((size_t) (cip::kGlobFlat + cip::kParams)); if (std::fread (rest.data(), 4, rest.size(), p) == rest.size()) for (int i = 0; i < cip::kParams; ++i) e.param[i] = rest[(size_t) (cip::kGlobFlat + i)];
+    std::fclose (p);
     std::vector<float> l (256), r (256); float* out[2] = { l.data(), r.data() }; const int blocks = 48000 * 20 / 256; double sum = 0, total = 0; std::vector<double> each;
     for (int b = 0; b < blocks; ++b)
     {

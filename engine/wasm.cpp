@@ -3,7 +3,7 @@
 #include "Match.h"
 #include <memory>
 #define API extern "C" __attribute__ ((used, visibility ("default")))
-static cip::Engine* E = nullptr; static cip::Engine* O = nullptr; static float in_[4096], outL[4096], outR[4096], info[96]; static std::vector<float> big;
+static cip::Engine* E = nullptr; static cip::Engine* O = nullptr; static float in_[4096], outL[4096], outR[4096], info[128]; static std::vector<float> big;
 API float* ck_in() { return in_; }
 API float* ck_left() { return outL; }
 API float* ck_right() { return outR; }
@@ -29,11 +29,11 @@ API void ck_dry (int on) { E->dry = on != 0; }
 API void ck_process (int n, int playing, double ppq, double bpm) { for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0; float* o[2] = { outL, outR }; E->process (o, 1, n, { playing != 0, ppq, bpm }); }
 API double ck_beat() { return E->beatNow(); }
 API double ck_time() { return E->timeNow(); }
-API int ck_pop() { cip::HitInfo h; if (! E->popHit (h)) return 0; float* f = info; *f++ = (float) h.pad; *f++ = h.vel; *f++ = h.x; *f++ = h.y; *f++ = h.dur; *f++ = h.fromX; *f++ = h.fromY; *f++ = h.n; std::memcpy (f, &h.s, sizeof h.s); f[cip::kSnd] = h.semis; f[cip::kSnd + 1] = h.flt; f[cip::kSnd + 2] = h.res; return 1; }
+API int ck_pop() { cip::HitInfo h; if (! E->popHit (h)) return 0; float* f = info; *f++ = (float) h.pad; *f++ = h.vel; *f++ = h.x; *f++ = h.y; *f++ = h.dur; *f++ = h.fromX; *f++ = h.fromY; *f++ = h.n; std::memcpy (f, &h.s, sizeof h.s); f[cip::kSnd] = h.semis; f[cip::kSnd + 1] = h.flt; f[cip::kSnd + 2] = h.res; std::memcpy (f + cip::kSnd + 3, h.fx, sizeof h.fx); return 1; }
 API void ck_meters() { for (int i = 0; i < cip::kPads; ++i) info[i] = E->meter[i]; info[16] = E->peakL; info[17] = E->peakR; info[18] = E->wheelNow; for (int i = 0; i < cip::kPads; ++i) info[19 + i] = E->pressNow[i]; }
 // one hit of the sound in in_, without kit effects
 API float* ck_render (float sr, int n, float vel) { if (! O) O = new cip::Engine(); O->prepare (sr); O->dry = true; O->pad[cip::kAudition].back().read (in_); O->pad[cip::kAudition].publish(); O->audition (vel); big.assign ((size_t) n, 0); std::vector<float> r ((size_t) n); float* o[2] = { big.data(), r.data() }; O->process (o, 1, n, {}); for (int i = 0; i < n; ++i) big[(size_t) i] = .5f * (big[(size_t) i] + r[(size_t) i]); return big.data(); }
-// sample import: audio in, 68 numbers out (see Match.h)
+// sample import: audio in, 80 numbers out (see Match.h)
 static std::vector<float> smp; static std::unique_ptr<cip::Matcher> M;
 API float* ck_sample (int n) { smp.assign ((size_t) n, 0); return smp.data(); }
 API int ck_match_begin (float sr) { M.reset (new cip::Matcher()); return M->begin (smp.data(), (int) smp.size(), sr) ? 1 : 0; }

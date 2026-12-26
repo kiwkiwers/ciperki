@@ -48,13 +48,13 @@ public:
     float step() {
         if (gen >= gens) return 1; if (it == 0 && gen == 0 && ! seeded) { seeded = true; firstError = bestError = (float) error (make (mean)); best = make (mean); return .001f; }
         Vec z = Vec::Zero(); for (int i = 0; i < kD; ++i) z[i] = gauss(); Vec p = mean + sigma * diag.cwiseProduct (z); for (int i = 0; i < kD; ++i) p[i] = std::min (1.6, std::max (-1.6, p[i])); const Sound s = make (p); const double e = error (s); pop[(size_t) it] = { e, p }; if (e < bestError) { bestError = (float) e; best = s; }
-        if (++it == kPop) { it = 0; ++gen; update(); } return (float) (gen * kPop + it) / (gens * kPop);
+        if (++it == kPop) { it = 0; ++gen; update(); } if (gen >= gens && ! dressed) { dressed = true; if (! cutShort) dress(); } return (float) (gen * kPop + it) / (gens * kPop);
     }
 
 private:
     static constexpr int kD = 27, kPop = 14, kGens = 30; using Vec = Eigen::Matrix<double, kD, 1>;
     struct Partial { double f, tau, a; }; std::vector<double> y; std::vector<std::vector<double>> takes; bool cutShort = false; int gens = kGens; Sound base {}; bool flam = false;
-    Vec mean = Vec::Zero(), diag = Vec::Ones(), pc = Vec::Zero(), ps_ = Vec::Zero(); double sigma = .25; int it = 0, gen = 0; bool seeded = false; struct Cand { double e; Vec p; }; std::array<Cand, kPop> pop; Rng rng;
+    Vec mean = Vec::Zero(), diag = Vec::Ones(), pc = Vec::Zero(), ps_ = Vec::Zero(); double sigma = .25; int it = 0, gen = 0; bool seeded = false, dressed = false; struct Cand { double e; Vec p; }; std::array<Cand, kPop> pop; Rng rng;
     std::unique_ptr<Engine> eng; std::unique_ptr<Spec> big, fine; int fb = 0, ff = 0; std::vector<float> tb, tf;
 
     double gauss() { return std::sqrt (-2 * std::log (rng.uni() + 1e-12)) * std::cos (2 * kPi * rng.uni()); }
@@ -112,13 +112,18 @@ private:
         std::vector<double> o ((size_t) N, 0.), w ((size_t) N, 1e-9); for (int q = 0; q < fr; ++q) { frame (t, q, a.data()); for (int k = 0; k <= n / 2; ++k) { const double g = G[(size_t) (q * (n / 2 + 1) + k)]; a[(size_t) k] *= g; if (k && k < n / 2) a[(size_t) (n - k)] *= g; } for (auto& v : a) v = std::conj (v); f.run (a.data()); for (int i = 0; i < n; ++i) { const int j = (q - 3) * hop + i; if (j >= 0 && j < N) { o[(size_t) j] += a[(size_t) i].real() / n * win[(size_t) i]; w[(size_t) j] += win[(size_t) i] * win[(size_t) i]; } } } for (int i = 0; i < N; ++i) t[(size_t) i] = o[(size_t) i] / w[(size_t) i];
     }
 
-    void setup() { mean.setZero(); diag.setOnes(); static const double sc[13] = { .5, .3, .5, 1, .5, .4, 1, 1, .8, .5, .4, .3, .12 }; for (int i = 0; i < 13; ++i) diag[i] = sc[i]; for (int i = 13; i < 21; ++i) diag[i] = .8; for (int i = 21; i < 27; ++i) diag[i] = .6; if (base.k[BOOM] < .02f) diag[0] = diag[1] = diag[2] = diag[3] = .02; if (! flam) diag[11] = .02; sigma = .22; rng.seed (7); gens = kGens; it = gen = 0; seeded = false; pc.setZero(); ps_.setZero(); }
+    void setup() { mean.setZero(); diag.setOnes(); static const double sc[13] = { .5, .3, .5, 1, .5, .4, 1, 1, .8, .5, .4, .3, .12 }; for (int i = 0; i < 13; ++i) diag[i] = sc[i]; for (int i = 13; i < 21; ++i) diag[i] = .8; for (int i = 21; i < 27; ++i) diag[i] = .6; if (base.k[BOOM] < .02f) diag[0] = diag[1] = diag[2] = diag[3] = .02; if (! flam) diag[11] = .02; sigma = .22; rng.seed (7); gens = kGens; it = gen = 0; seeded = dressed = false; pc.setZero(); ps_.setZero(); }
     Sound make (const Vec& v) const {
         Sound s = base; auto& k = s.k; static const int id[13] = { BOOM, BP, BL, BD, BODY, TAIL, CLICK, CT, SMACK, AIR, AL, MB, P }; static const double st[13] = { .4, .2, .3, .5, .4, .3, .5, .5, .5, .4, .3, .3, .03 }; for (int i = 0; i < 13; ++i) k[id[i]] = clamp01 (k[id[i]] + (float) (v[i] * st[i])); double e = 1e-9; for (int b = 0; b < kBands; ++b) { s.b[b] = (float) (s.b[b] * std::exp2 (v[13 + b] * 1.6)); e += s.b[b] * s.b[b]; } e = 1 / std::sqrt (e); for (int b = 0; b < kBands; ++b) s.b[b] = (float) (s.b[b] * e);
         for (int b = 0; b < kBands; ++b) { const double q = b / 7. * 3; const int j = std::min (2, (int) q); s.b[b + kBands] = std::min (2.5f, std::max (.05f, (float) (s.b[b + kBands] * std::exp2 (v[21 + j] + (v[22 + j] - v[21 + j]) * (q - j))))); } double mx = 1e-6; for (int i = 0; i < kModes; ++i) { float* m = s.m + i * 3; m[1] = (float) (m[1] * std::exp2 (v[25] * m[0] * .8)); m[2] = std::min (2.f, std::max (.03f, (float) (m[2] * std::exp2 (v[26] * m[0] * .6)))); mx = std::max (mx, (double) m[1]); } for (int i = 0; i < kModes; ++i) s.m[i * 3 + 1] = (float) (s.m[i * 3 + 1] / mx); return s;
     }
+    // the comparing is done with the plain hiss. Now see whether a livelier texture is closer still; if none is, the hiss at least flutters
+    void dress() {
+        best.x[TC] = .45f; best.x[HB] = .12f; if (best.k[AIR] < .12f) return; static const int kinds[6] = { TX_WIRES, TX_DUST, TX_BREATH, TX_FOIL, TX_GLASS, TX_DIGITAL }; const auto judge = [this] (const Sound& q) { double e = 0; for (int i = 0; i < 2; ++i) e += error (q); return e / 2; };
+        const Sound plain = best; double e0 = judge (plain) * .985; for (int k : kinds) for (float c : { .2f, .5f, .8f }) { Sound q = plain; q.x[TX] = (float) k; q.x[TC] = c; const double e = judge (q); if (e < e0) { e0 = e; best = q; } } bestError = std::min (bestError, (float) e0);
+    }
     double error (const Sound& s) {
-        auto& p = eng->pad[kAudition].back(); p = PadState(); for (auto& a : p.a) a = s; for (int i = 0; i < 3; ++i) p.ch[i] = ch[i]; p.plan(); eng->pad[kAudition].publish(); eng->prepare (48000, false); eng->audition (.85f); const int n = fb * 384 + 1024; std::vector<float> L ((size_t) n), R ((size_t) n); float* o[2] = { L.data(), R.data() }; eng->process (o, 1, n, {}); std::vector<double> x ((size_t) n); for (int i = 0; i < n; ++i) x[(size_t) i] = .5 * (L[(size_t) i] + R[(size_t) i]);
+        auto& p = eng->pad[kAudition].back(); p = PadState(); p.gen = 3; for (auto& a : p.a) a = s; for (int i = 0; i < 3; ++i) p.ch[i] = ch[i]; p.plan(); eng->pad[kAudition].publish(); eng->prepare (48000, false); eng->audition (.85f); const int n = fb * 384 + 1024; std::vector<float> L ((size_t) n), R ((size_t) n); float* o[2] = { L.data(), R.data() }; eng->process (o, 1, n, {}); std::vector<double> x ((size_t) n); for (int i = 0; i < n; ++i) x[(size_t) i] = .5 * (L[(size_t) i] + R[(size_t) i]);
         std::vector<float> a, b; big->run (x, fb, a); fine->run (x, ff, b); return dist (a, tb, fb, big->bands) + .7 * dist (b, tf, ff, fine->bands);
     }
     // difference in dB, level-matched, where either sound is audible
