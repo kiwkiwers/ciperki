@@ -41,7 +41,7 @@ target_include_directories (ciperki PRIVATE engine)
 target_compile_definitions (ciperki PUBLIC
     JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1 JUCE_MODAL_LOOPS_PERMITTED=0)
 target_link_libraries (ciperki PRIVATE ciperki_data juce::juce_audio_utils juce::juce_gui_extra
-    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 if (MSVC)
     target_compile_options (ciperki PRIVATE /fp:fast /bigobj)
 else ()
