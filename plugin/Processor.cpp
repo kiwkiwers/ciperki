@@ -30,7 +30,7 @@ CiperkiProcessor::CiperkiProcessor() : AudioProcessor (makeBuses())
         }
         addParameterGroup (std::move (group));
     }
-    static const char* kitIds[] = { "sharedair", "finish", "dust", "duck" }; static const char* kitNames[] = { "Space", "Finish", "Dust", "Duck" }; static const float kitDef[] = { 0.28f, 0.45f, 0, 0 };
+    static const char* kitIds[] = { "sharedair", "finish", "dust", "duck" }; static const char* kitNames[] = { "Sympathy", "Finish", "Dust", "Duck" }; static const float kitDef[] = { 0.28f, 0.45f, 0, 0 };
     for (int k = 0; k < 4; ++k) { auto* p = new juce::AudioParameterFloat (juce::ParameterID { kitIds[k], 1 }, kitNames[k], juce::NormalisableRange<float> (0, 1), kitDef[k], pct); params[(size_t) (cip::G_ROOM + k)] = p; addParameter (p); }
 
     // added in 0.2, after everything else so that automation in older projects still finds its controls
@@ -44,12 +44,20 @@ CiperkiProcessor::CiperkiProcessor() : AudioProcessor (makeBuses())
     }
 
     // added in 0.3, again after everything else
-    { auto* p = new juce::AudioParameterFloat (juce::ParameterID { "spring", 3 }, "Room to spring", juce::NormalisableRange<float> (0, 1), 0.0f, pct); params[(size_t) cip::G_SPRING] = p; addParameter (p); }
-    static const char* fyIds[] = { "width", "attack", "sustain", "ring", "drive", "crush", "squash", "open", "space" }; static const char* fyNames[] = { "Width", "Attack", "Sustain", "Ring", "Drive", "Crush", "Squash", "Filter open", "Space" };
+    { auto* p = new juce::AudioParameterFloat (juce::ParameterID { "spring", 3 }, "Shared room to spring", juce::NormalisableRange<float> (0, 1), 0.0f, pct); params[(size_t) cip::G_SPRING] = p; addParameter (p); }
+    static const char* fyIds[] = { "width", "attack", "sustain", "ring", "drive", "crush", "squash", "open", "space" }; static const char* fyNames[] = { "Width", "Attack", "Sustain", "Ring", "Drive", "Crush", "Squash", "Filter open", "Shared room" };
     for (int d = 0; d < cip::kPads; ++d)
     {
         auto group = std::make_unique<juce::AudioProcessorParameterGroup> ("f" + String (d + 1), "Drum " + String (d + 1) + " shaping", " ");
         for (int k = 0; k < cip::kFy; ++k) { const bool two = k == cip::Y_ATTACK || k == cip::Y_SUSTAIN; auto p = std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "d" + String (d + 1) + "_" + fyIds[k], 3 }, "Drum " + String (d + 1) + " " + fyNames[k], juce::NormalisableRange<float> (two ? -1.0f : 0.0f, 1.0f), k == cip::Y_WIDTH || k == cip::Y_SPACE ? 0.5f : 0.0f, two ? offset : pct); params[(size_t) (cip::FY0 + d * cip::kFy + k)] = p.get(); group->addChild (std::move (p)); }
+        addParameterGroup (std::move (group));
+    }
+
+    // added in 0.5, after everything else: every drum has its own room and its own spring
+    for (int d = 0; d < cip::kPads; ++d)
+    {
+        auto group = std::make_unique<juce::AudioProcessorParameterGroup> ("g" + String (d + 1), "Drum " + String (d + 1) + " space", " ");
+        for (int k = 0; k < 2; ++k) { auto p = std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "d" + String (d + 1) + (k ? "_spring" : "_room"), 5 }, "Drum " + String (d + 1) + (k ? " Spring" : " Space"), juce::NormalisableRange<float> (0, 1), 0.0f, pct); params[(size_t) ((k ? cip::SP0 : cip::RM0) + d)] = p.get(); group->addChild (std::move (p)); }
         addParameterGroup (std::move (group));
     }
 
@@ -71,26 +79,26 @@ void CiperkiProcessor::setJson (const String& s) { { const juce::ScopedLock l (l
 
 // Which version wrote these numbers? Since version 4 the patterns at the end start with a mark. Before that a groove stood there, which says how long the whole thing should be
 static constexpr float kPatMark = -4.0f;
-struct Layout { int pad, glob, par; }; static constexpr Layout kLayouts[4] = { { cip::kPadFlat1, cip::kGlobFlat1, cip::kParams1 }, { cip::kPadFlat2, cip::kGlobFlat, cip::kParams2 }, { cip::kPadFlat3, cip::kGlobFlat, cip::kParams }, { cip::kPadFlat, cip::kGlobFlat, cip::kParams } };
+struct Layout { int pad, glob, par; }; static constexpr Layout kLayouts[5] = { { cip::kPadFlat1, cip::kGlobFlat1, cip::kParams1 }, { cip::kPadFlat2, cip::kGlobFlat, cip::kParams2 }, { cip::kPadFlat3, cip::kGlobFlat, cip::kParams4 }, { cip::kPadFlat4, cip::kGlobFlat, cip::kParams4 }, { cip::kPadFlat, cip::kGlobFlat, cip::kParams } };
 int CiperkiProcessor::layoutOf (const std::vector<float>& f)
 {
-    const auto end = [] (int v) { const auto& l = kLayouts[v - 1]; return (size_t) (cip::kPads * l.pad + l.glob + l.par); }; if (f.size() > end (4) && f[end (4)] == kPatMark) return 4;
+    const auto end = [] (int v) { const auto& l = kLayouts[v - 1]; return (size_t) (cip::kPads * l.pad + l.glob + l.par); }; for (int v = 5; v > 3; --v) if (f.size() > end (v) && f[end (v)] == kPatMark) return v;
     for (int v = 3; v > 0; --v) if (const auto at = end (v); f.size() >= at + 2 && f.size() == at + 2 + 3 * (size_t) juce::jlimit (0, 4096, (int) f[at])) return v;
-    return 4;
+    return 5;
 }
 void CiperkiProcessor::apply (const std::vector<float>& f, bool withParams, int version)
 {
-    const auto& l = kLayouts[juce::jlimit (1, 4, version) - 1]; std::vector<std::vector<float>> drums;
+    const auto& l = kLayouts[juce::jlimit (1, 5, version) - 1]; std::vector<std::vector<float>> drums;
     size_t at = 0; const auto take = [&] (size_t n) { std::vector<float> v; if (at + n <= f.size()) v.assign (f.begin() + (long) at, f.begin() + (long) (at + n)); at += n; return v; };
     for (int i = 0; i < cip::kPads; ++i) { auto p = cip::upgradePad (take ((size_t) l.pad)); setPad (i, p); drums.push_back (std::move (p)); }
-    auto g = take ((size_t) l.glob); if (! g.empty()) g.resize ((size_t) cip::kGlobFlat, 0.0f); setGlobals (g); auto pv = take ((size_t) l.par); if (version < 3 && ! pv.empty()) pv = cip::upgradeParams (pv, drums); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
+    auto g = take ((size_t) l.glob); if (! g.empty()) g.resize ((size_t) cip::kGlobFlat, 0.0f); setGlobals (g); auto pv = take ((size_t) l.par); if (version < 5 && ! pv.empty()) pv = cip::upgradeParams (pv, drums); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
     std::vector<float> pat; if (version >= 4 && at < f.size() && f[at] == kPatMark) pat.assign (f.begin() + (long) at + 1, f.end()); setPatterns (pat); // the groove of an older project becomes a pattern when its window opens
 }
 std::vector<float> CiperkiProcessor::collect() const
 {
     std::vector<float> f; for (auto& p : pads) f.insert (f.end(), p.begin(), p.end()); f.insert (f.end(), globals.begin(), globals.end()); for (auto* p : params) f.push_back (p->get()); f.push_back (kPatMark); f.insert (f.end(), patterns.begin(), patterns.end()); return f;
 }
-static constexpr int kMagic1 = 0x43495031, kMagic = 0x43495034; // "CIP1" to "CIP4", one per layout
+static constexpr int kMagic1 = 0x43495031, kMagic = 0x43495035; // "CIP1" to "CIP5", one per layout
 void CiperkiProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     const juce::ScopedLock l (lock); juce::MemoryOutputStream o (dest, false); o.writeInt (kMagic); o.writeFloat (windowScale); o.writeString (json); const auto f = collect(); o.writeInt ((int) f.size()); for (float v : f) o.writeFloat (v);

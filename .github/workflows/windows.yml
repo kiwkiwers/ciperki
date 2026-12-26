@@ -36,9 +36,9 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Speed
         run: (Get-ChildItem build -Recurse -Filter ciperki_speed.exe | Select-Object -First 1).FullName | ForEach-Object { & $_ plugin/default.bin }
-      - name: Open projects from versions 0.2 and 0.3
+      - name: Open projects from versions 0.2, 0.3 and 0.4
         run: |
-          & (Get-ChildItem build -Recurse -Filter ciperki_state.exe | Select-Object -First 1).FullName plugin/tests/project-0.2.bin plugin/tests/project-0.2.json plugin/default.bin plugin/tests/project-0.3.bin plugin/tests/project-0.3.json
+          & (Get-ChildItem build -Recurse -Filter ciperki_state.exe | Select-Object -First 1).FullName plugin/tests/project-0.2.bin plugin/tests/project-0.2.json plugin/default.bin plugin/tests/project-0.3.bin plugin/tests/project-0.3.json plugin/tests/project-0.4.bin plugin/tests/project-0.4.json
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Validate at the strictest level
         run: |

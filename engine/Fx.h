@@ -147,7 +147,8 @@ struct SpringCtl { float decay = .5f, tension = .4f, length = .55f, drip = .55f,
 struct Spring {
     static constexpr int S = 128, MK = 40, HF = 48; std::vector<float> ap, hf, lA, lB; int K = 9, st = 88, pos = 0, w = 0, cap = 0; float a = .6f, len[4] {}, fb[4] {}, fbH[4] {}, lp[4] {}, lpH[4] {}, pl[4] {}, pr[4] {}; float ph = 0, hp1 = 0, hp2 = 0, in1 = 0, in2 = 0, e = 0, g = 0, gT = 1, al = .3f, ah = .5f, ai = .3f, dg = 1, dc = 1, hIn = .3f, hOut = .22f; double sr = 48000; bool on = false; FastNoise nz; struct Peak { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0; float run (float x) { const float y = b0 * x + x1; x1 = b1 * x - a1 * y + x2; x2 = b2 * x - a2 * y; return y; } } pkL, pkR; int wantK = 9, wantS = 88;
     void prepare (double s) { sr = s; ap.assign ((size_t) (S * MK * 4), 0); hf.assign (HF * 4, 0); cap = 1; while (cap < s * .16) cap <<= 1; lA.assign ((size_t) cap * 4, 0); lB.assign ((size_t) cap * 4, 0); for (auto& l : len) l = 0; clear(); }
-    void clear() { std::fill (ap.begin(), ap.end(), 0.f); std::fill (hf.begin(), hf.end(), 0.f); std::fill (lA.begin(), lA.end(), 0.f); std::fill (lB.begin(), lB.end(), 0.f); for (int i = 0; i < 4; ++i) lp[i] = lpH[i] = 0; pkL = pkR = Peak(); pos = w = 0; on = false; e = hp1 = hp2 = in1 = in2 = 0; g = 1; ph = 0; }
+    void clear() { std::fill (ap.begin(), ap.end(), 0.f); std::fill (hf.begin(), hf.end(), 0.f); std::fill (lA.begin(), lA.end(), 0.f); std::fill (lB.begin(), lB.end(), 0.f); for (int i = 0; i < 4; ++i) lp[i] = lpH[i] = 0; pkL = pkR = Peak(); pos = w = 0; on = false; e = hp1 = hp2 = in1 = in2 = 0; g = 1; again(); }
+    void again() { ph = 0; nz = FastNoise(); } // the same start every time
     static float decaySec (float x) { return .5f * std::exp2 (4.32f * x); } // half a second to ten
     void set (const SpringCtl& c, int n) { // once per block
         const float s = (float) sr; wantK = std::max (2, std::min (MK, (int) std::lround ((15.5f - 10 * c.tension) * s / 44100))); wantS = std::max (24, std::min (S, 4 * (int) std::lround ((46 + 80 * c.drip) / 4))); if (wantK == K && wantS == st) gT = 1; else { gT = 0; if (g < .02f || ! on) { K = wantK; st = wantS; pos = 0; std::fill (ap.begin(), ap.end(), 0.f); gT = 1; } } a = .5f + .22f * c.drip;
@@ -168,7 +169,8 @@ struct Spring {
 struct Room {
     std::vector<float> pre, ap[4], ln; int cap = 0, capP = 0, w = 0, wp = 0, wa[4] {}, la[4] {}; float len[8] {}, g[8] {}, lp[8] {}, hpL = 0, hpR = 0, e = 0, lfo = 0, preT = 0; double sr = 48000; bool on = false;
     void prepare (double s) { sr = s; cap = 1; while (cap < s * .142) cap <<= 1; capP = 1; while (capP < s * .26) capP <<= 1; ln.assign ((size_t) cap * 8, 0); pre.assign ((size_t) capP, 0); for (int k = 0; k < 4; ++k) ap[k].assign ((size_t) (s * .019) + 4, 0); for (auto& l : len) l = 0; clear(); }
-    void clear() { std::fill (ln.begin(), ln.end(), 0.f); std::fill (pre.begin(), pre.end(), 0.f); for (int k = 0; k < 4; ++k) { std::fill (ap[k].begin(), ap[k].end(), 0.f); wa[k] = 0; } for (auto& x : lp) x = 0; hpL = hpR = e = 0; w = wp = 0; on = false; }
+    void clear() { std::fill (ln.begin(), ln.end(), 0.f); std::fill (pre.begin(), pre.end(), 0.f); for (int k = 0; k < 4; ++k) { std::fill (ap[k].begin(), ap[k].end(), 0.f); wa[k] = 0; } for (auto& x : lp) x = 0; hpL = hpR = e = 0; w = wp = 0; on = false; again(); }
+    void again() { lfo = 0; }
     static float decaySec (float x) { return .15f * std::exp2 (6.4f * x); }  // 0.15 to 12.7 s
     static float scaleOf (float x) { return .16f * std::exp2 (3.45f * x); } // a cupboard to a cathedral
     // in: two channels, added to. d: the settings from D_RM_SIZE on

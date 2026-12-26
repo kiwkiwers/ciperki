@@ -57,7 +57,7 @@ public:
 
 private:
     static BusesProperties makeBuses();
-    void apply (const std::vector<float>& numbers, bool withParams, int version = 4);
+    void apply (const std::vector<float>& numbers, bool withParams, int version = 5);
     void timerCallback() override { if (! windowOpen) takeHits(); } // so hits played with the window closed are not lost
     std::vector<float> collect() const;
 

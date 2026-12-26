@@ -95,7 +95,7 @@ const WORLD=[
 ['Rumba clave','Cuba','Americas','4/4','s',{W:'x..x...x..x.x...'},'Son clave with its third stroke pushed late. It belongs to the street rumba.','t'],
 ['Tumbao','Cuba','Americas','4/4','e',{O:'......OO',S:'ccOccc..'},'The basic conga part of salsa: a slap, then two open tones that lead into the next bar.','w'],
 ['Cumbia','Colombia','Americas','2/4','s',{K:'x.xxx.xx',L:'x...x...'},'From the Caribbean coast. The scraper keeps this going without a stop.','t'],
-['Bossa nova','Brazil','Americas','4/4','s',{L:'x..xx..xx..xx..x',W:'x..x..x...x..x..'},'Rio in the late 1950s: samba played quietly, with a clave of its own.','t'],
+['Bossa nova','Brazil','Americas','4/4 over two bars','e',{L:'x..xx..xx..xx..x',W:'x..x..x...x..x..'},'Rio in the late 1950s: samba played quietly, with a clave of its own.','t'],
 ['Samba','Brazil','Americas','4/4','s',{B:'x.x..x.x.x..x.x.'},'Seven strokes in sixteen, on a bell or a small drum.','t'],
 ['Batucada','Brazil, Rio','Americas','4/4','s',{L:'....O.......O...',M:'O.......O.......',N:'O..oO.o.O.o.O.o.',B:'x.x..x.x.x..x.x.'},'The drum section of a samba school. The lowest drum answers on the second beat, and that is what makes it samba.','w'],
 ['Candombe','Uruguay','Americas','4/4','s',{H:'.Ooo.Ooo.Ooo.Ooo',W:'x..x..x...x.x...'},'Montevideo’s carnival drums. The clave is played on the wood of the drum. The small drum leaves the beat empty.','w'],
@@ -116,6 +116,19 @@ const WORLD=[
 ['Siguiriya','Spain, Andalusia','Europe','12 as 2+2+3+3+2','e',{C:'x.x.x..x..x.'},'The darkest flamenco form. The long steps come in the middle.','w'],
 ['Krakowiak','Poland, Kraków','Europe','2/4','s',{L:'x...x...x...x...',N:'x.x...x.x...x...'},'A fast dance with a stamp off the beat. The steps imitate horses.','g'],
 ['Mazurka','Poland, Mazovia','Europe','3/4','s',{L:'x...........',N:'o.o.x...o...'},'Chopin took it to the piano. The weight falls on the second or third beat, almost never on the first.','g']];
+/* how fast each one is usually played, as the tempo of your song when the pattern runs at normal speed: [from, to, where that comes from].
+   Without a source it is an estimate, and the window says so. A Khafif-e ramal survives only on paper, and nobody wrote down how fast it went */
+const TEMPO={Maqsum:[95,130],Baladi:[90,120],'Sa‘idi':[95,125],Wahda:[70,100],'Wahda w-nuss':[55,75],'Wahda saghira':[90,120],Malfuf:[110,145],Ayyub:[70,150],Fallahi:[100,130],Karachi:[110,150],Khaliji:[90,120],Zaffa:[80,105],Nawari:[100,130],'Hacha‘':[90,120],Fox:[112,136,'a'],'Arabic rumba':[100,128,'a'],Katakufti:[90,130],'Masmudi kabir':[75,105],Sudasi:[70,110],'Sama‘i darij':[110,160],'Dawr hindi':[80,120],Nawakht:[70,110],Aqsaq:[90,130],'Aqsaq, second form':[90,130],Jurjina:[110,150],'Sama‘i thaqil':[50,70],'Mudawwar shami':[70,110],'‘Awis':[80,120],'Das‘a kabir':[90,120],'Mudawwar masri':[70,110],Dharafat:[80,120],'Murabba‘':[70,110],Muhajjar:[70,110],Mukhammas:[70,110],'Nawakht hindi':[70,110],'Khosh rang':[80,120],Fakhit:[70,110],
+ 'Moroccan sha‘bi':[110,150],Btayhi:[60,90],Insiraf:[90,125],Khlas:[165,210],'Çiftetelli':[60,100],'Türk aksağı':[90,130],'Yürük semai':[57,74,'y'],Laz:[115,145],Aksak:[90,130],'Karşılama':[110,150],Zeybek:[45,75],'Persian six':[150,200],
+ Paidushko:[100,125],Rachenitsa:[105,130],Kalamatianos:[115,145],'Čoček':[95,130],Kopanitsa:[105,130],'Krivo horo':[105,130],Buchimish:[105,130],
+ Kassa:[105,145],Kuku:[120,150],Lamba:[80,120],Sofa:[110,140],Sinte:[90,125],Sunu:[110,145],Makru:[100,130],Djole:[100,130],Dununba:[100,140],Soli:[120,170],Tiriba:[110,150],Kakilambe:[90,130],Gahu:[110,130],Shiko:[95,125],'Standard bell':[76,132,'a'],Mpre:[90,130],Soukous:[115,140],'Nine-stroke bell':[100,130],'Venda clapping':[100,130],'Aka necklace':[100,130],
+ Tresillo:[90,120],Cinquillo:[90,120],Habanera:[55,75],'Son clave 3-2':[86,102,'a'],'Son clave 2-3':[86,102,'a'],'Rumba clave':[94,122,'a'],Tumbao:[88,132,'a'],Cumbia:[82,96,'a'],'Bossa nova':[96,138,'a'],Samba:[88,104,'a'],Batucada:[108,126,'a'],Candombe:[110,140],
+ Tintal:[67,143,'d'],Keherwa:[80,130],Dadra:[80,130],Rupak:[34,55,'d'],Jhaptal:[35,59,'d'],Dipchandi:[40,70],Ektal:[40,110],'Adi tala':[60,100],Semachi:[90,110,'k'],Gutgeori:[60,90,'k'],Jajinmori:[90,144,'k'],Eotmori:[60,70,'k'],
+ 'Bulería':[98,120,'w'],'Soleá':[35,60],Siguiriya:[55,80],Krakowiak:[100,130],Mazurka:[120,180]};
+const TSRC={a:'François Absil’s table of dance tempos',w:'Wikipedia',k:'P. Park’s study of Korean drumming',d:'A. Srinivasamurthy and others, who measured Hindustani recordings',y:'a 2025 study of Turkish folk music'};
+const tempoText=n=>{const t=TEMPO[n];return t?`Usually around ${t[0]} to ${t[1]} BPM${t[2]?'':', our estimate'}.`:'Nobody wrote down how fast it was played.'};
+/* half, normal or double speed: whichever brings a rhythm closest to how fast it is usually played */
+const offBy=(t,bpm)=>bpm<t[0]?Math.log2(t[0]/bpm):bpm>t[1]?Math.log2(bpm/t[1]):0,fitTo=(t,bpm)=>t&&bpm>0?[1,.5,2].reduce((b,m)=>offBy(t,bpm*m)<offBy(t,bpm*b)-1e-6?m:b):1;
 const SRC={m:'MaqamWorld',j:'Jas’s Middle Eastern Rhythms FAQ',f:'M. Frishkopf and others, through świeżo',t:'G. Toussaint, through świeżo',r:'Raymond’s Transcriptions',w:'Wikipedia',i:'the standard tabla pattern',g:'a simple version'};
 /* which drum plays which stroke. Each family runs from low to high, and stays in that order whatever the kit */
 const ROLE={D:['Low',8],T:['High',7],Y:['High',10],L:['Low drum',0],M:['Middle drum',8],H:['High drum',9],O:['Hand drum',10],S:['Slap',7],B:['Bell',12],W:['Wood',11],C:['Claps',3],N:['Snare',2],K:['Shaker',6]};
@@ -126,4 +139,4 @@ function partsOfW(w){const o={},q=w[5];if(typeof q==='string'){const tuned=q[0]=
 const pitchOf=p=>{const c=p.c;return c.boom*1.1>=c.body?FB(c.bp):F0(c.p)};
 /* the drums for a rhythm: the usual ones, unless you chose others. If a kit turned their pitches around, they swap so that low stays low */
 function castOf(w,pads,own={}){const r=Object.keys(partsOfW(w)),o={};r.forEach(k=>o[k]=own[k]??ROLE[k][1]);for(const fam of[['D','T'],['D','Y'],['L','M','H','O','S']]){const f=fam.filter(k=>k in o&&own[k]===undefined);if(f.length<2)continue;const q=f.map(k=>o[k]).sort((a,b)=>pitchOf(pads[a])-pitchOf(pads[b]));f.forEach((k,i)=>o[k]=q[i])}return o}
-if(typeof module!=='undefined')Object.assign(module.exports,{WORLD,TAGS,SRC,ROLE,RATE,partsOfW,castOf,pitchOf});
+if(typeof module!=='undefined')Object.assign(module.exports,{WORLD,TEMPO,TSRC,tempoText,fitTo,offBy,TAGS,SRC,ROLE,RATE,partsOfW,castOf,pitchOf});
