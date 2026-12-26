@@ -29,16 +29,18 @@ Collected as they come up. Nothing here is started until the word is given.
    - ciperki makes the hits itself, so it knows exactly when each one lands and how hard. Nothing has to be detected, soft hits are shaped as well as loud ones, and there is no added delay.
    - Attack and Sustain, plus how long the attack lasts. Both movable by the modulators and automatable.
 5. **Noise that is alive.** Today's is close to pure static: snare noise flutters by 1.3 dB, static by 1.2, recorded snares by 1.7 to 2.1.
-   - Five kinds. Wires: snare wires bouncing on the moving drumhead. Grains: thousands of tiny hits that thin out as they fade. Breath: gusts that darken. Material: noise rung through paper, tin or glass. Digital: a crunchy noise chip that slows down.
+   - Five kinds. Wires: twenty snare wires thrown about by the moving drumhead, laid out from left to right. Grains: thousands of tiny hits that thin out as they fade. Breath: gusts that darken. Material: noise rung through paper, tin or glass. Digital: a crunchy noise chip that slows down.
    - Each drum blends two of them, and the blend can differ between the five sounds of its map.
    - The drum's own movement drives the noise, so it answers how hard and where the drum is hit. (ChowKick, BSD 3-Clause, does a simple form of this.)
    - The noise in Smack stops being the same 26 ms burst every time.
    - Projects and drums saved before this keep the noise they were made with.
+   - Wires must stay close to recorded snares in tone, attack, fade and grit. The first sketch was thin and gritty and was not liked; the second one matches them within a few dB up to 10 kHz.
    - Goal: flutter, and low and high noise moving together, inside the range of recorded drums.
-6. **Two new sound models**, next to today's.
+6. **Three new sound models**, next to today's.
    - Feedback: moving echoes that feed each other through distortion, for flanged metal and warped basses. In tests it matched 12 to 18% of the recorded drums ciperki can't reach today, the most of all the sketches.
    - FM: one tone shaking another, for metal, zaps and game console drums.
-   - Both need to work with the XY map, the modulators, Roll and the sample rebuild. Measure the processor load with 16 drums ringing before settling the details.
+   - Particles: hundreds of tiny hits, each in its own place in the stereo field. A Spread control goes from the middle to fully wide. The sum of left and right never changes, so nothing gets lost in mono. The particles can scatter, open outwards or sweep across.
+   - All three need to work with the XY map, the modulators, Roll and the sample rebuild. Measure the processor load with 16 drums ringing before settling the details.
 7. **Drums that bend when hit hard.** From [ChowKick](https://github.com/Chowdhury-DSP/ChowKick) (BSD 3-Clause, needs a credit): a resonator that saturates inside its own loop, so a loud hit changes the tone and the ring, not only the volume.
    - It joins the drum's tone (Boom and Body), with an amount per drum that can differ between the five sounds of its map.
    - At zero the drum sounds as it does today, so saved projects and drums don't change.
@@ -61,6 +63,6 @@ Rough versions of the noise and the models, to compare by ear, are on the page "
 ## Left out on purpose
 
 - **Voice, String and tube, Friction and rattle** as sound models. Heard as sketches and not liked.
-- **Particles and Unstable circuit** as sound models. The Grains and Digital noise come close.
+- **Unstable circuit** as a sound model. The Digital noise comes close.
 - **MIDI learn.** Live can already map knobs to ciperki's controls.
 - **A full step sequencer.** Live's clips do this better.
