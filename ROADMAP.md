@@ -39,8 +39,12 @@ Collected as they come up. Nothing here is started until the word is given.
    - Feedback: moving echoes that feed each other through distortion, for flanged metal and warped basses. In tests it matched 12 to 18% of the recorded drums ciperki can't reach today, the most of all the sketches.
    - FM: one tone shaking another, for metal, zaps and game console drums.
    - Both need to work with the XY map, the modulators, Roll and the sample rebuild. Measure the processor load with 16 drums ringing before settling the details.
-7. **All six kits rebuilt from scratch.** Today they share the same 16 recipes, so the same pad differs only a little from kit to kit.
-   - Each kit leans on different models and kinds of noise, with more varied attacks and fades.
+7. **Drums that bend when hit hard.** From [ChowKick](https://github.com/Chowdhury-DSP/ChowKick) (BSD 3-Clause, needs a credit): a resonator that saturates inside its own loop, so a loud hit changes the tone and the ring, not only the volume.
+   - It joins the drum's tone (Boom and Body), with an amount per drum that can differ between the five sounds of its map.
+   - At zero the drum sounds as it does today, so saved projects and drums don't change.
+   - Hard and soft hits should differ clearly in every kit that uses it.
+8. **All six kits rebuilt from scratch.** Today they share the same 16 recipes, so the same pad differs only a little from kit to kit.
+   - Each kit leans on different models, kinds of noise and amounts of bend, with more varied attacks and fades.
    - Roll can switch the model and the noise, not only move the settings.
    - Goal: the same pad differs between kits about as much as recorded drums do. Now about 5 dB, recorded kicks and snares 12 to 13.
 
