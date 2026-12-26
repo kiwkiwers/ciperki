@@ -353,7 +353,7 @@ $('rollh').onclick=()=>rollAway(scope(),async L=>{const Q=L.map(p=>({...p,c:copy
 /* roll one thing and leave the rest */
 const onlyName=k=>PC[k]?.n||FX.find(f=>f[0]===k)?.[1]||FIELDS.find(f=>f[1]===k)?.[2]||{att:'Attack',sus:'Sustain'}[k],isPart=k=>!!PC[k],partOf=k=>isPart(k)?k:FIELDS.find(f=>f[1]===k)?.[0];
 function rollOnly(k,all){const n=onlyName(k),part=partOf(k),L=(all?S.pads.filter(p=>!p.keep):[P()]).filter(p=>!(part&&p.hold?.[part]));if(!L.length)return say(part&&P().hold?.[part]?`${PC[part].n} is set to stay. Click its name to let it roll again.`:'Every drum is protected.');
- rollAway(L,async()=>{const R=await hearRoll(L,p=>listenOnly(p,k,S.danger,Host.hears),false);glide(L,()=>L.forEach((p,i)=>Object.assign(p,R[i])))},()=>all?`Rolled only ${n} on ${L.length} drums.`:`Rolled only ${n} on ${P().name}. Everything else stayed.`)}
+ rollAway(L,async()=>{const R=await hearRoll(L,p=>listenOnly(p,k,S.danger,Host.hears),false);glide(L,()=>L.forEach((p,i)=>Object.assign(p,R[i])))},()=>all?`Rolled only ${n} on ${L.length} drums.`:!isPart(k)&&part&&P().c[part]<.05?`Rolled only ${n}, but ${P().name} has almost no ${PC[part].n} to hear it on.`:`Rolled only ${n} on ${P().name}. Everything else stayed.`)}
 function onlyMenu(e,k){e.preventDefault();const n=onlyName(k);menu(e.clientX,e.clientY,[`Roll only ${n}`,[`On ${P().name}`,()=>rollOnly(k)],[`On ${keptN()?'every drum that is not protected':'all 16 drums'}`,()=>rollOnly(k,true)]])}
 
 /* ───────── waveform: loudness over time, colored by part ───────── */

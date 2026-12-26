@@ -185,10 +185,10 @@ function*listenOnly(pad,what,wild,hear,r=Math.random){
  const fine=f=>-Math.max(0,was[HL]-3-f[HL])*.45-Math.max(0,f[HL]-was[HL]-5)*.2-Math.max(0,-30-f[HL])*.3-Math.max(0,f[HH]-Math.max(was[HH]+4,-6))*.18;
  if(FYK.includes(what)||what in{flt:1,res:1,echo:1}){let b,bs=-1e9;for(let n=0;n<(what==='echo'||what==='space'?1:10);n++){const o=rollOneFx(w,what,wild,r),f=ear({...w,...o},w.c),q=fine(f)+Math.min(1,apart(f,was)/aim)-Math.max(0,apart(f,was)-aim*2.2)/aim;if(q>bs){bs=q;b=o}yield}if(FXK.includes(what))b.fxBy='hand';return b}
  const keys=PARTKEYS[what]||ONLY[what]||[what],own=ownFor(w),put=(s,o)=>{const q=copy1(s);for(const k of keys)q[k]=k==='m'||k==='b'?o[k].slice():o[k];return q};for(const k of keys)delete w.tw[k];
- let c=w.c,bs=-1e9,C=was;
- for(let n=0;n<14;n++){const s=put(w.c,variant(w.c,0,0,wild,r,kindOf(w),w.ch)),f=ear(w,s),d=apart(f,was),q=fine(f)+1.4*Math.min(1,d/aim)-Math.max(0,d-aim*2)/aim;if(q>bs){bs=q;c=s;C=f}yield}
+ let c=w.c,bs=-1e9,C=was;const far=.4+.6*wild; // one thing alone may move further
+ for(let n=0;n<16;n++){const s=put(w.c,variant(w.c,0,0,far,r,kindOf(w),w.ch)),f=ear(w,s),d=apart(f,was),q=fine(f)+1.4*Math.min(1,d/aim)-Math.max(0,d-aim*2)/aim;if(q>bs){bs=q;c=s;C=f}yield}
  const kept=[C];w.c=c;const used=w.n.filter((n,i)=>w.lock[i]||w.own[i]);
- for(let i=0;i<4;i++){if(w.lock[i]){kept.push(ear(w,w.v[i]));yield;continue}let b=w.v[i],bf=null;bs=-1e9;for(let n=0;n<6;n++){const s=put(w.v[i],idea({...w,hold:{}},i,wild,r,own)),f=ear(w,s),q=fine(f)+1.2*Math.min(1,...kept.map(g=>apart(f,g)/aim));if(q>bs){bs=q;b=s;bf=f}yield}w.v[i]=b;kept.push(bf);if(!w.own[i]){w.n[i]=heardName({s:b,f:bf},{s:c,f:C},used);used.push(w.n[i])}}
+ for(let i=0;i<4;i++){if(w.lock[i]){kept.push(ear(w,w.v[i]));yield;continue}let b=w.v[i],bf=null;bs=-1e9;for(let n=0;n<6;n++){const s=put(w.v[i],idea({...w,hold:{}},i,far,r,own)),f=ear(w,s),q=fine(f)+1.2*Math.min(1,...kept.map(g=>apart(f,g)/aim));if(q>bs){bs=q;b=s;bf=f}yield}w.v[i]=b;kept.push(bf);if(!w.own[i]){w.n[i]=heardName({s:b,f:bf},{s:c,f:C},used);used.push(w.n[i])}}
  return{c:w.c,v:w.v,n:w.n,tw:w.tw,gen:w.gen}}
 const copy1=s=>({...s,m:s.m.slice(),b:s.b.slice()});
 /* named after what stands out to the ear, then after what it is made of. The sides of the map already say brighter and longer, so those words come last */
