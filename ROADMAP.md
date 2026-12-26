@@ -2,7 +2,14 @@
 
 ## Next build
 
-Nothing yet.
+1. **Simplify.** One bar on every pad that makes the drum calmer, with a fabric as the word under it. Right-click opens all six fabrics as bars, to layer them. It changes how the drum is calculated and is not a filter afterwards. At 100% one plain tone or one click is left. Like the other bars it also works on the whole kit and can be automated from Live, and drums that don't use it sound exactly as before.
+   - **Silk** takes out dissonance and metal: the overtones agree with each other.
+   - **Wool** makes the hit softer and the sound darker and warmer.
+   - **Cotton** damps it: shorter and drier, like a pillow in a kick.
+   - **Linen** thins it out: less low end, fewer layers.
+   - **Hemp** breaks the noise into a few rough, separate grains.
+   - **Polyester** takes out everything natural: a clean tone with small static clicks.
+2. **Minimal glitch kits** built around Hemp and Polyester, each with its own rhythm.
 
 ## Built in 0.5
 
