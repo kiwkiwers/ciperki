@@ -22,7 +22,10 @@ CiperkiEditor::CiperkiEditor (CiperkiProcessor& p) : AudioProcessorEditor (p), p
     setOpaque (true); version = proc.stateVersion; const auto o = options (*this);
     if (Web::areOptionsSupported (o)) { web = std::make_unique<Web> (o); addAndMakeVisible (*web); web->goToURL (Web::getResourceProviderRoot()); }
     shape.setSizeLimits (kW * 6 / 10, kH * 6 / 10, kW * 22 / 10, kH * 22 / 10); shape.setFixedAspectRatio ((double) kW / kH); setConstrainer (&shape); setResizable (true, true);
-    const float z = proc.windowScale; setSize (juce::roundToInt (kW * z), juce::roundToInt (kH * z)); cip::HitInfo h; while (proc.engine->popHit (h)) {} startTimerHz (60);
+    float z = proc.windowScale;
+    // never open taller or wider than the screen, with room left for the DAW's title bar
+    if (const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) z = juce::jmax (0.6f, juce::jmin (z, d->userBounds.getWidth() * 0.96f / kW, (d->userBounds.getHeight() - 70.0f) / kH));
+    setSize (juce::roundToInt (kW * z), juce::roundToInt (kH * z)); cip::HitInfo h; while (proc.engine->popHit (h)) {} startTimerHz (60);
 }
 CiperkiEditor::~CiperkiEditor() { stopTimer(); proc.engine->preview = false; for (int i = 0; i < cip::kParams; ++i) if (gesture[(size_t) i]) proc.getParameters()[i]->endChangeGesture(); }
 void CiperkiEditor::resized() { if (web) web->setBounds (getLocalBounds()); proc.windowScale = (float) getWidth() / kW; }
