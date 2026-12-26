@@ -2,7 +2,15 @@
 
 ## Next build
 
-Nothing on the list yet.
+1. **Shakers that shake.** The ones in the built-in kits sound bubbly. Bubbles leave the shaker's ingredients, and Dust gets one shared tone for a shaker instead of a random pitch for every grain. All six kits get new shakers.
+2. **More kits.** Kits after the sound of Igorrr, Bonobo, Flying Lotus and Fred again.., and a few minimal ones. Built from research into how their drums sound. Nothing is sampled.
+3. **Nothing on the Pattern page starts playing by itself.** Choosing a rhythm or rolling a pattern no longer presses Play. If something is already playing, it carries on with the change.
+4. **Preview button** at the top. Off means silence while you turn bars, move on the map, roll, or edit steps. Pads, keys and Hear still sound.
+5. **Tempo for every rhythm**: roughly how fast it is played where it comes from, as a range in BPM, with its source.
+6. **A real spring.** Spring becomes its own effect in Effects, based on świeżo's: how much, Decay, Tension, Length, Drip, Tone, Drive, Width, and one to three springs. Each drum sends as much as you like into one shared tank. Space goes back to being a room, and turned all the way up it can clearly be heard.
+7. **No browser menu.** Right-click only opens ciperki's own menus. Browser keys such as F5 and Ctrl+P do nothing.
+8. **Length next to the lane's name** on the Pattern page. Drag it, scroll it or type it, without choosing the lane first.
+9. **Copy and paste lanes.** Right-click a lane's name. The copy brings steps, length, step and timing. The lane you paste into keeps its drum. Works between patterns too.
 
 ## Built in 0.4
 
