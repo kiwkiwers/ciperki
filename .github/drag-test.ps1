@@ -43,7 +43,8 @@ function Shot($n) { if (-not $env:DRAG_SHOTS) { return }; Add-Type -AssemblyName
 Go @(600, 660); Start-Sleep -Milliseconds 300; [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200; foreach ($i in 1..15) { Go @((600 + 20 * $i), (660 - 24 * $i)) }; Start-Sleep 1; [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
 if (Test-Path drop.txt) { "control: $(Get-Content drop.txt)"; Remove-Item drop.txt } else { 'control: the receiving window got nothing either' }; [void][M]::SetForegroundWindow($h); Start-Sleep 1
 Go (At 160 640); [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1; Shot 'before'
-$p = At 1134 35; Go $p; Start-Sleep -Milliseconds 400; [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150
+$p = At 258 757; # the rhythm's name in the strip at the bottom
+Go $p; Start-Sleep -Milliseconds 400; [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150
 foreach ($i in 1..30) { Go @([int]($p[0] + (900 - $p[0]) * $i / 30), [int]($p[1] + (300 - $p[1]) * $i / 30)) }
 Start-Sleep 2; Shot 'outside'; foreach ($i in 1..8) { Go @((900 + $i), (300 + $i)) }; Start-Sleep 1; [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; Shot 'after'
 Stop-Process $a -ErrorAction SilentlyContinue; Stop-Process $t -ErrorAction SilentlyContinue; Stop-Process $u -ErrorAction SilentlyContinue

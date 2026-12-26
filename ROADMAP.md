@@ -2,25 +2,18 @@
 
 ## Next build
 
-1. **Roll listens.** It plays each candidate and picks by the sound, not by the numbers behind it, so the corners of a map end up further apart. Harsh and weak results are thrown out, and the corners are named after what you hear. The next roll is prepared in the background, so the button stays instant.
-2. **Click works on every drum.** Click and Click tone are rebuilt so you hear them on hats, rims, bells and glass too, not only on kicks and toms.
-3. **Hats and congas feel played.** Hats change their tone more from soft to hard, as real ones do. Repeated congas and other hand drums land in slightly different places. Fast doubles alternate hands, and the second hit is softer.
-4. **Roll only this.** Right-click any bar, a part or an effect, to roll just that one. Works on one drum or the whole kit. What is locked or protected stays.
-5. **Save the kit as samples.** All 16 drums as WAV files in one folder, soft and hard, with their variations, ready for a Drum Rack or another project.
+Nothing on the list yet.
 
-## After that: the sequencer
+## Built in 0.4
 
-There is a playable sketch. ciperki would play patterns, not only hits.
+- **The sequencer.** Four patterns with their own page and a strip on the Sound page. One octave of notes for each pattern: C plays all of it, the other 11 notes play one lane each. Lanes with their own length, step and timing; steps with strength, splits, chance and a spot on the map; grooves and 106 rhythms from around the world; saving patterns and lanes; Roll; dragging them out as MIDI.
+- **Roll listens.** It picks by the sound, names the corners after what you hear, and has the next roll ready.
+- **Roll only this.** Right-click any bar or value.
+- **Click works on every drum.**
+- **Hats and congas feel played.**
+- **Save the kit as samples.**
 
-- **Its own page, Pattern.** The Sound page keeps a small strip next to Last hits: what is playing, which pattern, Swing, Density and Roll.
-- **Four patterns, one octave each** (C3, C4, C5, C6). C plays the whole pattern, the other 11 notes play one lane each, for as long as you hold them. Lanes from different patterns can play together.
-- **Every lane has its own length, step and timing**, so lanes can drift past each other.
-- **Every step** has a strength, up to 8 splits, a chance, and its own spot on the drum's map.
-- **Rhythms**: our grooves and 106 rhythms from around the world, each with a short story. Low strokes go to low drums, high strokes to high ones. Use them for a whole pattern or for one lane.
-- **Save** whole patterns and single lanes, and use them in any project.
-- **Roll** for patterns, from Safe to Wild. Grooves from recordings become patterns.
-
-Left out of what świeżo has: smoothing, bipolar and depth, curve shapes, other step orders, the line tool.
+Drums saved in earlier versions keep their old sound until you roll them.
 
 ## Built in 0.3
 
@@ -53,3 +46,4 @@ The library, dragging hits and grooves into Live, protecting drums, note length,
 - **Unstable circuit** as a sound model. The Digital noise comes close.
 - **Landscape, Slow spring, Zip and Wandering wave** as sound models. Heard as sketches, not picked.
 - **MIDI learn.** Live can already map knobs to ciperki's controls.
+- **From świeżo's sequencer**: smoothing, bipolar and depth, curve shapes, other step orders, the line tool.
