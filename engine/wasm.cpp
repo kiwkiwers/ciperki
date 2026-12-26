@@ -3,7 +3,7 @@
 #include "Match.h"
 #include <memory>
 #define API extern "C" __attribute__ ((used, visibility ("default")))
-static cip::Engine* E = nullptr; static cip::Engine* O = nullptr; static float in_[20480], outL[4096], outR[4096], info[128]; static std::vector<float> big;
+static cip::Engine* E = nullptr; static cip::Engine* O = nullptr; static float in_[cip::kPatMax], outL[4096], outR[4096], info[128]; static std::vector<float> big;
 API float* ck_in() { return in_; }
 API float* ck_left() { return outL; }
 API float* ck_right() { return outR; }
@@ -13,8 +13,10 @@ API void ck_pad (int i) { E->pad[i].back().read (in_); E->pad[i].publish(); }
 API void ck_glob() { E->glob.back().read (in_); E->glob.publish(); }
 API void ck_params (int n) { for (int i = 0; i < n && i < cip::kParams; ++i) E->param[i] = in_[i]; }
 API void ck_param (int i, float v) { if (i >= 0 && i < cip::kParams) E->param[i] = v; }
-API void ck_seq (int n, float len) { auto& q = E->seq.back(); q.n = n < cip::kMaxSeq ? n : cip::kMaxSeq; q.len = len; for (int i = 0; i < q.n; ++i) q.e[i] = { in_[i * 5], in_[i * 5 + 1], in_[i * 5 + 2], in_[i * 5 + 3], in_[i * 5 + 4] }; E->seq.publish(); }
-API void ck_preview (int on) { E->preview = on != 0; }
+API void ck_pats (int n) { E->pats.back().read (in_, n); E->pats.publish(); }
+API void ck_keys (int lo, int hi) { E->player.ui = (uint64_t) (uint32_t) lo | (uint64_t) (uint32_t) hi << 24; } // the keys held in the window, 24 at a time
+API float ck_salt() { return (float) E->player.salt.load(); }
+API int ck_shown (int half) { return (int) (E->player.shown.load() >> (half ? 24 : 0) & 0xffffff); }
 API void ck_hit (int i, float vel, int held) { E->hit (i, vel, held != 0); }
 API void ck_off (int i) { E->release (i); }
 API void ck_bend (float x) { E->bend (x); }

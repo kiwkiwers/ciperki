@@ -126,4 +126,4 @@ function partsOfW(w){const o={},q=w[5];if(typeof q==='string'){const tuned=q[0]=
 const pitchOf=p=>{const c=p.c;return c.boom*1.1>=c.body?FB(c.bp):F0(c.p)};
 /* the drums for a rhythm: the usual ones, unless you chose others. If a kit turned their pitches around, they swap so that low stays low */
 function castOf(w,pads,own={}){const r=Object.keys(partsOfW(w)),o={};r.forEach(k=>o[k]=own[k]??ROLE[k][1]);for(const fam of[['D','T'],['D','Y'],['L','M','H','O','S']]){const f=fam.filter(k=>k in o&&own[k]===undefined);if(f.length<2)continue;const q=f.map(k=>o[k]).sort((a,b)=>pitchOf(pads[a])-pitchOf(pads[b]));f.forEach((k,i)=>o[k]=q[i])}return o}
-if(typeof module!=='undefined')module.exports={WORLD,TAGS,SRC,ROLE,RATE,partsOfW,castOf,pitchOf};
+if(typeof module!=='undefined')Object.assign(module.exports,{WORLD,TAGS,SRC,ROLE,RATE,partsOfW,castOf,pitchOf});

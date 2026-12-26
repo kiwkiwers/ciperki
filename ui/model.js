@@ -102,7 +102,7 @@ function swap(p,g,all){renew(p);const c=p.c,k=kindOf(p),M=p.memo??={},was={...c}
  if(b&&was.bk===BK.impossible&&M.m)c.m=M.m.slice()}
 function dress(p){const g=ingredients(kindOf(p),p.ch);swap(p,{...(p.pick?.tx?{}:{tx:g.tx,tx2:g.tx2,tb:g.tb}),...(p.pick?.bk?{}:{bk:g.bk,bk2:g.bk2,bb:g.bb})})}
 /* a drum from an earlier version starts to use what is new the moment its ingredients are touched */
-function renew(p){if(p.gen>2)return;p.gen=3;[p.c,...p.v].forEach(s=>{if(!s.tc)s.tc=TCH[s.tx|0];if(!s.hb)s.hb=.25;if(!s.sl)s.sl=.55;if(!s.bc)s.bc=.35})}
+function renew(p){if(p.gen>3)return;if(p.gen===3){p.gen=4;return}p.gen=4;[p.c,...p.v].forEach(s=>{if(!s.tc)s.tc=TCH[s.tx|0];if(!s.hb)s.hb=.25;if(!s.sl)s.sl=.55;if(!s.bc)s.bc=.35})}
 /* chosen by hand: the whole map gets it, and the balance bar leaves it alone */
 function choose(p,what,k){renew(p);(p.pick??={})[what]=true;swap(p,{[what]:k},true);if(what==='bk'&&p.c.body<.3)[p.c,...p.v].forEach(s=>s.body=Math.max(s.body,.55));if(what==='tx'&&p.c.air<.2)[p.c,...p.v].forEach(s=>s.air=Math.max(s.air,.45))}
 
@@ -155,7 +155,7 @@ function rollFx(p,wild,r=Math.random){if(p.fxBy==='hand'||wild<.66)return;FXK.fo
 const renamePad=pad=>{const used=[];pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])used.push(pad.n[i])});pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])return;pad.n[i]=nameIt(s,pad.c,used);used.push(pad.n[i])})};
 /* what one note does: gate cuts the drum when the note ends, rolls is 0 (off), -1 (while held) or how many */
 const NOTE0={gate:false,rolls:0,rate:3,acc:0,pit:0,lev:0,back:0,len:0};
-const newPad=(name,c,ch)=>({name,c,v:[],n:['','','',''],lock:[false,false,false,false],own:[0,0,0,0],pos:[.5,.5],sc:.05,path:{on:false,by:2,pts:[]},tw:{},ch,mods:[],mute:false,solo:false,choke:0,out:0,lvl:.8,pan:.5,flt:0,res:0,echo:0,echoT:4,note:{...NOTE0},keep:false,hold:{},kind:-1,gen:3,pick:{},width:.5,att:0,sus:0,ring:0,drive:0,crush:0,squash:0,open:0,space:.5,ringP:.585,drvK:0,crK:0,fltK:0,fxBy:''});
+const newPad=(name,c,ch)=>({name,c,v:[],n:['','','',''],lock:[false,false,false,false],own:[0,0,0,0],pos:[.5,.5],sc:.05,path:{on:false,by:2,pts:[]},tw:{},ch,mods:[],mute:false,solo:false,choke:0,out:0,lvl:.8,pan:.5,flt:0,res:0,echo:0,echoT:4,note:{...NOTE0},keep:false,hold:{},kind:-1,gen:4,pick:{},width:.5,att:0,sus:0,ring:0,drive:0,crush:0,squash:0,open:0,space:.5,ringP:.585,drvK:0,crK:0,fltK:0,fxBy:''});
 const FYK=['width','att','sus','ring','drive','crush','squash','open','space'],DRVN=['Tube','Huge','Creature','Fracture','Tape'],CRN=['Bits','Codec'],FLTN=['Clean','Donut'];
 
 
@@ -195,7 +195,7 @@ function makeKit(i){
  if(i===4){pads[7].echo=.3;pads[7].echoT=5}if(i===5){pads[15].echo=.24;pads[15].echoT=4}if(i===3){pads[15].note.back=2;pads[15].note.len=2;pads[14].echo=.35;pads[14].echoT=3}
  return pads}
 const SRC2=()=>[{k:'press',n:'Pressure',curve:.5},{k:'wheel',n:'Mod wheel',smooth:.15}];
-const freshState=k=>{const K=KITS[k];return{v:4,name:'',spring:K.spring??0,own:null,bend:2,kit:k,pads:makeKit(k),bpm:K.bpm||112,groove:K.g,air:K.air??.28,fin:K.fin??.45,dust:K.dust??0,duck:K.duck??0,dpad:0,rep:false,keys:-1,danger:.5,sel:2,key:-1,scale:0,src:[
+const freshState=k=>{const K=KITS[k];return{v:5,name:'',spring:K.spring??0,own:null,bend:2,kit:k,pads:makeKit(k),bpm:K.bpm||112,air:K.air??.28,fin:K.fin??.45,dust:K.dust??0,duck:K.duck??0,dpad:0,rep:false,keys:-1,danger:.5,sel:2,key:-1,scale:0,src:[
  {k:'lfo',n:'LFO 1',shape:0,rate:3},{k:'lfo',n:'LFO 2',shape:4,rate:4},{k:'env',n:'Envelope',pts:[[0,0],[.12,1],[.45,.3],[1,0]],len:.5},{k:'drift',n:'Drift',speed:.35},
  {k:'steps',n:'Steps',v:[.1,.2,1,.1,.3,.2,.8,.35]},{k:'follow',n:'Follow',pad:0,rel:.4},{k:'touch',n:'Touch',by:0,curve:.5,max:.6},...SRC2()]}};
 /* projects saved by earlier versions */
@@ -206,7 +206,8 @@ const migrate=s=>{if(!s||s.pads?.length!==16||!s.src)return null;
   s.src=[...o.slice(0,6),{k:'touch',n:'Touch',by:gap?1:0,curve:.5,max:o[6]?.max??.6}];s.dust=0;s.duck=0;s.dpad=0;s.rep=false;s.keys=-1;s.v=2}
  if(s.v===2){if(s.src.length!==7)return null;s.pads.forEach(p=>[p.c,...p.v].forEach(q=>q.b??=genBands(q.at)));s.src.push(...SRC2());s.bend=2;s.own=null;s.name='';s.pads.forEach((p,i)=>{p.flt=p.res=p.echo=0;p.echoT=4;p.note={...NOTE0};p.keep=false;p.hold={};p.kind=i});s.v=3}
  if(s.v===3){if(s.src.length!==9)return null;s.spring=0;s.pads.forEach(upPad);s.v=4}
- return s.v===4&&s.src.length===9?s:null};
+ if(s.v===4){if(!s.seq){const q=newSeq(),o=s.groove<0&&s.own?fromEvents(s.own):fromGroove(GROOVES[clamp(s.groove|0,0,GROOVES.length-1)]),i=q.list.findIndex(p=>p.n===o.n);if(i>0)q.list[i]=q.list[0];q.list[0]=o;q.sel=q.lane=0;s.seq=q}delete s.groove;s.v=5}
+ return s.v===5&&s.src.length===9&&s.seq?.list?.length===4?s:null};
 /* a drum saved before version 4 gets everything new at the setting that changes nothing, so it sounds as it did */
 function upPad(p){if(p.gen!==undefined)return p;[p.c,...p.v].forEach(q=>Object.assign(q,EX0()));return Object.assign(p,{gen:0,pick:{},width:.5,att:0,sus:0,ring:0,drive:0,crush:0,squash:0,open:0,space:p.out>0?0:.5,ringP:.585,drvK:0,crK:0,fltK:0,fxBy:''})}
 
@@ -257,13 +258,13 @@ const KIND={click:0,smack:1,air:2,body:3,tail:4,boom:5,p:6,x:7,y:8,flt:9,res:10,
 const flatSound=(s,o=[])=>{for(const k of KEYS)o.push(s[k]);for(const v of s.m)o.push(v);for(const v of s.b)o.push(v);for(const k of EX)o.push(s[k]||0);return o};
 /* an impossible body has its own overtones for every setting of its dimensions, so those are worked out here */
 const impAt=(s,d)=>{if(s.bk!==BK.impossible||!d)return s;const g=impModes(s.mat+d),t=Math.min(1,Math.abs(d)*3);return{...s,m:s.m.map((v,i)=>lerp(v,g[i],t))}};
+/* how much a hand or a stick changes the drum from hit to hit, by kind */
+const HAND=[0,0,.12,0,.12,.12,.25,.2,.45,.45,.9,.4,.3,.2,0,0];
 function flatPad(p,pads){const o=[];[p.c,...p.v].forEach(s=>flatSound(impAt(s,p.tw.mat||0),o));o.push(p.sc);FTW.forEach(k=>o.push(p.tw[k]||0));o.push(...p.ch,p.path.on?1:0,p.path.by,p.path.pts.length);for(let i=0;i<48;i++){const q=p.path.pts[i]||[.5,.5];o.push(q[0],q[1])}
- o.push(Math.min(12,p.mods.length));for(let i=0;i<12;i++){const m=p.mods[i];m?o.push(m.s,KIND[m.d],m.a):o.push(0,0,0)}o.push(p.choke,p.out,p.mute||pads&&pads.some(q=>q.solo)&&!p.solo?0:1);const n=p.note||NOTE0;o.push(n.gate?1:0,n.rolls,n.rate,n.acc,n.pit,n.lev,n.back,n.len,p.echoT??4,p.aflt||0,p.ares||0,...(p.afx||[.5,0,0,0,0,0,0,0,.5]),p.ringP??.585,p.drvK||0,p.crK||0,p.fltK||0,p.gen??3);return o}
+ o.push(Math.min(12,p.mods.length));for(let i=0;i<12;i++){const m=p.mods[i];m?o.push(m.s,KIND[m.d],m.a):o.push(0,0,0)}o.push(p.choke,p.out,p.mute||pads&&pads.some(q=>q.solo)&&!p.solo?0:1);const n=p.note||NOTE0;o.push(n.gate?1:0,n.rolls,n.rate,n.acc,n.pit,n.lev,n.back,n.len,p.echoT??4,p.aflt||0,p.ares||0,...(p.afx||[.5,0,0,0,0,0,0,0,.5]),p.ringP??.585,p.drvK||0,p.crK||0,p.fltK||0,p.gen??4,p.hum??((p.gen??4)>3?HAND[kindOf(p)]||0:0));return o}
 /* one sound on its own, with the effects it was played with. fx: {a: amounts, ringP, drvK, crK, fltK, gen} */
-const flatOne=(s,ch,flt=0,res=0,fx={})=>flatPad({aflt:flt,ares:res,afx:fx.a,ringP:fx.ringP,drvK:fx.drvK,crK:fx.crK,fltK:fx.fltK,gen:fx.gen,c:s,v:[s,s,s,s],sc:0,tw:{},ch,path:{on:false,by:0,pts:[]},mods:[],choke:0,out:0});
+const flatOne=(s,ch,flt=0,res=0,fx={})=>flatPad({aflt:flt,ares:res,afx:fx.a,ringP:fx.ringP,drvK:fx.drvK,crK:fx.crK,fltK:fx.fltK,gen:fx.gen,hum:0,c:s,v:[s,s,s,s],sc:0,tw:{},ch,path:{on:false,by:0,pts:[]},mods:[],choke:0,out:0});
 function flatGlob(S){const o=[S.key,S.scale,S.dpad,S.rep?1:0,S.keys,S.bpm,S.bend||2,0],pad24=a=>{while(a.length<24)a.push(0);o.push(...a)};const[a,b,e,d,s,f,t,q,w]=S.src;pad24([a.shape,RATES[a.rate][1]]);pad24([b.shape,RATES[b.rate][1]]);pad24([e.len,Math.min(8,e.pts.length),...e.pts.slice(0,8).flat()]);pad24([d.speed]);pad24([s.v.length,...s.v.slice(0,16)]);pad24([f.pad,f.rel]);pad24([t.by,t.curve,t.max]);pad24([q.curve]);pad24([w.smooth]);return o}
 /* the values a DAW can automate: 11 per drum, then 4 for the kit, then filter, resonance and echo per drum */
 const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);for(const p of S.pads)o.push(p.flt||0,p.res||0,p.echo||0);o.push(S.spring||0);for(const p of S.pads)o.push(...FYK.map(k=>p[k]||0));return o};
-/* S.own is a groove read from a recording: {n,bpm,len,ev:[[beat,pad,velocity]]}, used when S.groove is -1 */
-function flatSeq(S){if(S.groove<0&&S.own)return{len:S.own.len,ev:S.own.ev.slice(0,512).sort((a,b)=>a[0]-b[0])};const g=GROOVES[Math.max(0,S.groove)],per=g.per||4,o=[];let len=0;for(const k in g.t){const t=g.t[k];len=Math.max(len,t.length/per);[...t].forEach((c,j)=>{if(c==='.')return;const odd=j%2&&per===4?(g.swing||0)/4:0;o.push([Math.max(0,j/per+odd+(g.push?.[k]||0)),+k,+c/10])})}o.sort((a,b)=>a[0]-b[0]);return{len,ev:o}}
-if(typeof module!=='undefined')module.exports={freshState,EX,TEX,BOD,TX,BK,FYK,ING,ingredients,dress,startOf,swap,choose,renew,rollFx,mixS,upPad,impModes,makeKit,recipe,soundAt,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS};
+if(typeof module!=='undefined')Object.assign(module.exports,{freshState,EX,TEX,BOD,TX,BK,FYK,ING,ingredients,dress,startOf,swap,choose,renew,rollFx,mixS,upPad,impModes,makeKit,recipe,soundAt,flatPad,flatGlob,flatParams,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS,HAND,renew,kindOf});

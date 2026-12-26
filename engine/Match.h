@@ -123,7 +123,7 @@ private:
         const Sound plain = best; double e0 = judge (plain) * .985; for (int k : kinds) for (float c : { .2f, .5f, .8f }) { Sound q = plain; q.x[TX] = (float) k; q.x[TC] = c; const double e = judge (q); if (e < e0) { e0 = e; best = q; } } bestError = std::min (bestError, (float) e0);
     }
     double error (const Sound& s) {
-        auto& p = eng->pad[kAudition].back(); p = PadState(); p.gen = 3; for (auto& a : p.a) a = s; for (int i = 0; i < 3; ++i) p.ch[i] = ch[i]; p.plan(); eng->pad[kAudition].publish(); eng->prepare (48000, false); eng->audition (.85f); const int n = fb * 384 + 1024; std::vector<float> L ((size_t) n), R ((size_t) n); float* o[2] = { L.data(), R.data() }; eng->process (o, 1, n, {}); std::vector<double> x ((size_t) n); for (int i = 0; i < n; ++i) x[(size_t) i] = .5 * (L[(size_t) i] + R[(size_t) i]);
+        auto& p = eng->pad[kAudition].back(); p = PadState(); p.gen = 4; for (auto& a : p.a) a = s; for (int i = 0; i < 3; ++i) p.ch[i] = ch[i]; p.plan(); eng->pad[kAudition].publish(); eng->prepare (48000, false); eng->audition (.85f); const int n = fb * 384 + 1024; std::vector<float> L ((size_t) n), R ((size_t) n); float* o[2] = { L.data(), R.data() }; eng->process (o, 1, n, {}); std::vector<double> x ((size_t) n); for (int i = 0; i < n; ++i) x[(size_t) i] = .5 * (L[(size_t) i] + R[(size_t) i]);
         std::vector<float> a, b; big->run (x, fb, a); fine->run (x, ff, b); return dist (a, tb, fb, big->bands) + .7 * dist (b, tf, ff, fine->bands);
     }
     // difference in dB, level-matched, where either sound is audible
