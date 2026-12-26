@@ -40,3 +40,16 @@ API int ck_match_begin (float sr) { M.reset (new cip::Matcher()); return M->begi
 API float ck_match_step() { return M ? M->step() : 1; }
 API float ck_match_error (int first) { return M ? (first ? M->firstError : M->bestError) : 0; }
 API float* ck_match_result() { std::memcpy (info, &M->best, sizeof (cip::Sound)); return info; }
+API float* ck_match_guess() { std::memcpy (info, &M->guess(), sizeof (cip::Sound)); return info; }
+// listening to a loop or a recording (see Listen.h): fill ck_sample with mono at 48 kHz, then step until it returns 1
+static std::unique_ptr<cip::Listener> Li;
+API void ck_listen_begin() { Li.reset (new cip::Listener()); Li->begin (smp.data(), (int) smp.size()); }
+API float ck_listen_step() { return Li->step(); }
+API void ck_listen_info() { info[0] = (float) Li->drums.size(); info[1] = (float) Li->events.size(); info[2] = (float) Li->bpm; info[3] = (float) Li->beats; info[4] = (float) Li->start; info[5] = Li->isLoop; info[6] = (float) Li->hits.size(); }
+API void ck_listen_drum (int i) { const auto& d = Li->drums[(size_t) i]; const auto& h = Li->hits[(size_t) d.best]; info[0] = (float) d.cls; info[1] = d.conf; info[2] = (float) d.hits.size(); info[3] = h.at / 48000.f; info[4] = h.gap / 48000.f; info[5] = d.alone; info[6] = (float) d.with; info[7] = d.pitch; info[8] = d.decay; }
+API float* ck_listen_events() { big.clear(); for (auto& e : Li->events) { big.push_back (e.at / 48000.f); big.push_back ((float) e.drum); big.push_back (e.vel); } return big.data(); }
+API float* ck_listen_cut (int i, int most) { big = Li->cut (Li->hits[(size_t) Li->drums[(size_t) i].best], most); info[0] = (float) big.size(); return big.data(); }
+API void ck_hear() { int b = -1; for (size_t i = 0; i < Li->hits.size(); ++i) if (b < 0 || Li->hits[i].amp > Li->hits[(size_t) b].amp) b = (int) i; for (int j = 0; j < 9; ++j) info[j] = b < 0 ? 0 : Li->hits[(size_t) b].p[j]; info[9] = b < 0 ? 0 : Li->hits[(size_t) b].ex[3]; info[10] = (float) Li->hits.size(); }
+API int ck_match_drum (int i) { M.reset (new cip::Matcher()); return M->begin (*Li, i) ? 1 : 0; }
+static cip::Sound mainSound;
+API int ck_match_take (int i, int k) { if (k == 0) mainSound = M->best; M.reset (new cip::Matcher()); return M->beginTake (*Li, i, k, mainSound) ? 1 : 0; }

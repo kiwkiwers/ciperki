@@ -2,8 +2,11 @@
 //   1  ESPRIT in subbands finds the ringing partials (frequency, decay, strength)
 //   2  what is left over becomes eight decaying noise bands, a click and a smack
 //   3  a separable CMA-ES loop renders the guess, compares it with the recording on two time scales and corrects it
+// From a longer recording (Listen.h) it compares with the middle of several hits of the same drum, so whatever else was
+// ringing at the time cancels out, and takes away drums that only ever sounded together with it.
 #pragma once
 #include "Engine.h"
+#include "Listen.h"
 #include <Eigen/Dense>
 #include <complex>
 #include <memory>
@@ -28,18 +31,29 @@ public:
     bool begin (const float* in, int count, float rate) {
         std::vector<double> x = resample (in, count, rate); double pk = 0; for (double v : x) pk = std::max (pk, std::abs (v)); if (pk < 1e-4 || x.size() < 480) return false;
         size_t on = 0; while (std::abs (x[on]) < pk * .03) ++on; on = on > 24 ? on - 24 : 0; x.erase (x.begin(), x.begin() + (long) on); if (x.size() > 115200) x.resize (115200); for (double& v : x) v /= pk;
-        size_t end = x.size(); while (end > 2400 && std::abs (x[end - 1]) < .0008) --end; x.resize (end); y = x; std::vector<Partial> ps = partials (x); build (x, ps); prepareLoss(); setup(); return true;
+        size_t end = x.size(); while (end > 2400 && std::abs (x[end - 1]) < .0008) --end; x.resize (end); y = x; takes = { y }; cutShort = false; std::vector<Partial> ps = partials (x); build (x, ps); prepareLoss(); setup(); return true;
     }
+    // one drum of a longer recording
+    bool begin (const Listener& li, int drum) {
+        const auto& d = li.drums[(size_t) drum]; cutShort = true; takes.clear(); for (int i : d.hits) { const auto& h = li.hits[(size_t) i]; if (! takes.empty() && Listener::distance (h, li.hits[(size_t) d.best]) > 6) continue; auto t = segment (li, h); if (! d.alone) separate (li, d, t); if (level (t) && (takes.empty() || t.size() > 1900)) takes.push_back (std::move (t)); if (takes.size() == 7) break; } if (takes.empty() || takes[0].size() < 960) return false;
+        y = takes[0]; std::vector<Partial> ps = partials (y); build (y, ps); prepareLoss(); setup(); return true;
+    }
+    // another way the same drum was played, starting from the sound already found. k counts from 0; false when there is no k-th one
+    bool beginTake (const Listener& li, int drum, int k, const Sound& from) {
+        const auto& d = li.drums[(size_t) drum]; std::vector<int> pool, got { d.best }; for (size_t i = 1; i < d.hits.size() && pool.size() < 28; ++i) if (li.hits[(size_t) d.hits[i]].gap > 2600) pool.push_back (d.hits[i]); int w = -1; for (int q = 0; q <= k; ++q) { w = -1; float bd = 2.4f; for (int i : pool) { float m = 1e9f; for (int g : got) m = std::min (m, Listener::distance (li.hits[(size_t) i], li.hits[(size_t) g])); if (m > bd) { bd = m; w = i; } } if (w < 0) return false; got.push_back (w); }
+        cutShort = true; auto t = segment (li, li.hits[(size_t) w]); if (! d.alone) separate (li, d, t); if (t.size() < 1900 || ! level (t)) return false; y = t; takes = { y }; base = from; flam = base.k[MB] > .3f; prepareLoss(); setup(); sigma = .16; gens = 12; return true;
+    }
+    const Sound& guess() const { return base; }   // before any comparing
     // one render-and-compare; returns progress 0..1
     float step() {
-        if (gen >= kGens) return 1; if (it == 0 && gen == 0 && ! seeded) { seeded = true; firstError = bestError = (float) error (make (mean)); best = make (mean); return .001f; }
+        if (gen >= gens) return 1; if (it == 0 && gen == 0 && ! seeded) { seeded = true; firstError = bestError = (float) error (make (mean)); best = make (mean); return .001f; }
         Vec z = Vec::Zero(); for (int i = 0; i < kD; ++i) z[i] = gauss(); Vec p = mean + sigma * diag.cwiseProduct (z); for (int i = 0; i < kD; ++i) p[i] = std::min (1.6, std::max (-1.6, p[i])); const Sound s = make (p); const double e = error (s); pop[(size_t) it] = { e, p }; if (e < bestError) { bestError = (float) e; best = s; }
-        if (++it == kPop) { it = 0; ++gen; update(); } return (float) (gen * kPop + it) / (kGens * kPop);
+        if (++it == kPop) { it = 0; ++gen; update(); } return (float) (gen * kPop + it) / (gens * kPop);
     }
 
 private:
     static constexpr int kD = 27, kPop = 14, kGens = 30; using Vec = Eigen::Matrix<double, kD, 1>;
-    struct Partial { double f, tau, a; }; std::vector<double> y; Sound base {}; bool flam = false;
+    struct Partial { double f, tau, a; }; std::vector<double> y; std::vector<std::vector<double>> takes; bool cutShort = false; int gens = kGens; Sound base {}; bool flam = false;
     Vec mean = Vec::Zero(), diag = Vec::Ones(), pc = Vec::Zero(), ps_ = Vec::Zero(); double sigma = .25; int it = 0, gen = 0; bool seeded = false; struct Cand { double e; Vec p; }; std::array<Cand, kPop> pop; Rng rng;
     std::unique_ptr<Engine> eng; std::unique_ptr<Spec> big, fine; int fb = 0, ff = 0; std::vector<float> tb, tf;
 
@@ -82,8 +96,23 @@ private:
         // several strikes in the first 45 ms? (high-passed, so a low tone's own waves don't count)
         { std::vector<double> e; for (int t = 0; t < 45; ++t) { double q = 0; for (int i = t * 48; i < t * 48 + 48 && i + 4 < (int) x.size(); ++i) q += std::abs (x[(size_t) i] - 2 * x[(size_t) i + 2] + x[(size_t) i + 4]); e.push_back (q); } int pk = 0; double hi = *std::max_element (e.begin(), e.end()); for (int t = 1; t < 44; ++t) if (e[(size_t) t] > e[(size_t) t - 1] * 1.25 && e[(size_t) t] >= e[(size_t) t + 1] && e[(size_t) t] > hi * .35) { double dip = 1e9; for (int u = std::max (0, t - 6); u < t; ++u) dip = std::min (dip, e[(size_t) u]); if (dip < e[(size_t) t] * .5) ++pk; } flam = pk >= 2 && K[AIR] > .45f && K[BOOM] < .3f && mx < .6; K[MB] = flam ? .85f : 0; } K[W] = 0; base = s;
     }
-    void prepareLoss() { eng = std::make_unique<Engine>(); eng->prepare (48000); eng->dry = eng->still = true; big = std::make_unique<Spec> (1024, 384, 34); fine = std::make_unique<Spec> (256, 64, 14); const int n = (int) std::min<size_t> (48000, std::max<size_t> (y.size(), 9600)); fb = n / 384; ff = 60; big->run (y, fb, tb); fine->run (y, ff, tf); }
-    void setup() { mean.setZero(); diag.setOnes(); static const double sc[13] = { .5, .3, .5, 1, .5, .4, 1, 1, .8, .5, .4, .3, .12 }; for (int i = 0; i < 13; ++i) diag[i] = sc[i]; for (int i = 13; i < 21; ++i) diag[i] = .8; for (int i = 21; i < 27; ++i) diag[i] = .6; if (base.k[BOOM] < .02f) diag[0] = diag[1] = diag[2] = diag[3] = .02; if (! flam) diag[11] = .02; sigma = .22; rng.seed (7); }
+    void prepareLoss() { eng = std::make_unique<Engine>(); eng->prepare (48000); eng->dry = eng->still = true; big = std::make_unique<Spec> (1024, 384, 34); fine = std::make_unique<Spec> (256, 64, 14); size_t len = 0; for (auto& t : takes) len = std::max (len, t.size()); const int n = (int) std::min<size_t> (48000, cutShort ? std::max<size_t> (len, 1536) : std::max<size_t> (len, 9600)); fb = n / 384; ff = std::min (60, n / 64); target (*big, fb, tb); target (*fine, ff, tf); }
+    void target (const Spec& sp, int fr, std::vector<float>& out) const { // the middle of all takes, wherever each of them still lasts
+        std::vector<std::vector<float>> S (takes.size()); for (size_t i = 0; i < takes.size(); ++i) { sp.run (takes[i], fr, S[i]); double e = 1e-12; const int m = std::max (1, std::min (fr, (int) std::min<size_t> (takes[i].size(), 2400) / sp.hop)); for (int k = 0; k < m * sp.bands; ++k) e += S[i][(size_t) k]; for (auto& v : S[i]) v = (float) (v / e); } out = S[0]; if (takes.size() < 2) return; std::vector<float> v;
+        for (int t = 0; t < fr; ++t) for (int b = 0; b < sp.bands; ++b) { v.clear(); for (size_t i = 0; i < takes.size(); ++i) if ((t + 1) * sp.hop + 96 < (int) takes[i].size()) v.push_back (S[i][(size_t) (t * sp.bands + b)]); if (v.empty()) { out[(size_t) (t * sp.bands + b)] = t ? out[(size_t) ((t - 1) * sp.bands + b)] * .7f : S[0][(size_t) b]; continue; } std::sort (v.begin(), v.end()); out[(size_t) (t * sp.bands + b)] = v[(v.size() - 1) / 2]; }
+    }
+    static std::vector<double> segment (const Listener& li, const Listener::Hit& h) { const auto f = li.cut (h, 48000, 24); return { f.begin(), f.end() }; }
+    static bool level (std::vector<double>& t) { double pk = 0; for (size_t i = 0; i < std::min<size_t> (t.size(), 4800); ++i) pk = std::max (pk, std::abs (t[i])); if (pk < 1e-4) return false; for (auto& v : t) v /= pk; return true; }
+    // takes other drums out of a hit: with what they sound like alone if the recording has that, by range if not
+    static void separate (const Listener& li, const Listener::Drum& d, std::vector<double>& t) {
+        constexpr int n = 1024, hop = 256; const int N = (int) t.size(), fr = N / hop + 4; const Fft f (n); std::vector<double> win (n); for (int i = 0; i < n; ++i) win[(size_t) i] = .5 - .5 * std::cos (2 * kPi * (i + .5) / n); const auto frame = [&] (const std::vector<double>& x, int q, cd* a) { for (int i = 0; i < n; ++i) { const int j = (q - 3) * hop + i; a[i] = j >= 0 && j < (int) x.size() ? x[(size_t) j] * win[(size_t) i] : 0.; } f.run (a); };
+        std::vector<double> G ((size_t) (fr * (n / 2 + 1)), 1.); std::vector<cd> a (n), b (n); for (int c = 0; c < Listener::kCls; ++c) { if (! (d.with >> c & 1)) continue; const Listener::Drum* o = nullptr; for (auto& q : li.drums) if (q.cls == c && q.alone) { o = &q; break; }
+            if (o) { auto y = segment (li, li.hits[(size_t) o->best]); int lo = 1, hi = n / 2; if (c == Listener::HAT || c == Listener::CYMBAL || c == Listener::SHAKER) lo = 130; else if (c == Listener::KICK || c == Listener::TOM) hi = 9; std::vector<double> rt; for (int q = 3; q < std::min (fr, 14); ++q) { frame (t, q, a.data()); frame (y, q, b.data()); double ea = 1e-15, eb = 1e-15; for (int k = lo; k < hi; ++k) { ea += std::norm (a[(size_t) k]); eb += std::norm (b[(size_t) k]); } if (eb > 1e-6) rt.push_back (ea / eb); } if (rt.empty()) continue; std::sort (rt.begin(), rt.end()); const double g = rt[rt.size() / 3] * 1.25; for (int q = 0; q < fr; ++q) { frame (t, q, a.data()); frame (y, q, b.data()); for (int k = 0; k <= n / 2; ++k) G[(size_t) (q * (n / 2 + 1) + k)] *= std::sqrt (std::max (.0025, 1 - g * std::norm (b[(size_t) k]) / (std::norm (a[(size_t) k]) + 1e-15))); } }
+            else { const bool lowMe = d.cls == Listener::KICK || d.cls == Listener::TOM, highO = c == Listener::HAT || c == Listener::CYMBAL || c == Listener::SHAKER, lowO = c == Listener::KICK || c == Listener::TOM; if (! (lowMe && highO) && ! lowO) continue; for (int q = 0; q < fr; ++q) for (int k = 0; k <= n / 2; ++k) { const double oct = std::log2 (std::max (1, k) * 46.9 / (lowO ? 350. : 2600.)), att = lowO ? std::min (0., oct * 18) : q < 5 ? 0. : std::min (0., -oct * 14); G[(size_t) (q * (n / 2 + 1) + k)] *= std::pow (10, std::max (-40., att) / 20); } } }
+        std::vector<double> o ((size_t) N, 0.), w ((size_t) N, 1e-9); for (int q = 0; q < fr; ++q) { frame (t, q, a.data()); for (int k = 0; k <= n / 2; ++k) { const double g = G[(size_t) (q * (n / 2 + 1) + k)]; a[(size_t) k] *= g; if (k && k < n / 2) a[(size_t) (n - k)] *= g; } for (auto& v : a) v = std::conj (v); f.run (a.data()); for (int i = 0; i < n; ++i) { const int j = (q - 3) * hop + i; if (j >= 0 && j < N) { o[(size_t) j] += a[(size_t) i].real() / n * win[(size_t) i]; w[(size_t) j] += win[(size_t) i] * win[(size_t) i]; } } } for (int i = 0; i < N; ++i) t[(size_t) i] = o[(size_t) i] / w[(size_t) i];
+    }
+
+    void setup() { mean.setZero(); diag.setOnes(); static const double sc[13] = { .5, .3, .5, 1, .5, .4, 1, 1, .8, .5, .4, .3, .12 }; for (int i = 0; i < 13; ++i) diag[i] = sc[i]; for (int i = 13; i < 21; ++i) diag[i] = .8; for (int i = 21; i < 27; ++i) diag[i] = .6; if (base.k[BOOM] < .02f) diag[0] = diag[1] = diag[2] = diag[3] = .02; if (! flam) diag[11] = .02; sigma = .22; rng.seed (7); gens = kGens; it = gen = 0; seeded = false; pc.setZero(); ps_.setZero(); }
     Sound make (const Vec& v) const {
         Sound s = base; auto& k = s.k; static const int id[13] = { BOOM, BP, BL, BD, BODY, TAIL, CLICK, CT, SMACK, AIR, AL, MB, P }; static const double st[13] = { .4, .2, .3, .5, .4, .3, .5, .5, .5, .4, .3, .3, .03 }; for (int i = 0; i < 13; ++i) k[id[i]] = clamp01 (k[id[i]] + (float) (v[i] * st[i])); double e = 1e-9; for (int b = 0; b < kBands; ++b) { s.b[b] = (float) (s.b[b] * std::exp2 (v[13 + b] * 1.6)); e += s.b[b] * s.b[b]; } e = 1 / std::sqrt (e); for (int b = 0; b < kBands; ++b) s.b[b] = (float) (s.b[b] * e);
         for (int b = 0; b < kBands; ++b) { const double q = b / 7. * 3; const int j = std::min (2, (int) q); s.b[b + kBands] = std::min (2.5f, std::max (.05f, (float) (s.b[b + kBands] * std::exp2 (v[21 + j] + (v[22 + j] - v[21 + j]) * (q - j))))); } double mx = 1e-6; for (int i = 0; i < kModes; ++i) { float* m = s.m + i * 3; m[1] = (float) (m[1] * std::exp2 (v[25] * m[0] * .8)); m[2] = std::min (2.f, std::max (.03f, (float) (m[2] * std::exp2 (v[26] * m[0] * .6)))); mx = std::max (mx, (double) m[1]); } for (int i = 0; i < kModes; ++i) s.m[i * 3 + 1] = (float) (s.m[i * 3 + 1] / mx); return s;

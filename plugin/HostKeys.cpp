@@ -4,6 +4,16 @@
  #include <windows.h>
 #endif
 
+#include "Editor.h"
+
+void dragFilesOut (const juce::StringArray& files)
+{
+   #if defined (_WIN32)
+    ReleaseCapture();
+   #endif
+    juce::DragAndDropContainer::performExternalDragDropOfFiles (files, false);
+}
+
 void passSpaceToHost (void* windowHandle)
 {
    #if defined (_WIN32)

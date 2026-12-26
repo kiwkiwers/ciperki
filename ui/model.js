@@ -19,7 +19,9 @@ const PARTS=[
  {k:'tail',n:'Tail',c:'#cfb0ea',i:'Tail: how long the object rings. Low feels like a hand on the drum.'},
  {k:'boom',n:'Boom',c:'#a5b0fa',i:'Boom: how much low end sits under the hit.'}];
 const PC=Object.fromEntries(PARTS.map(p=>[p.k,p]));
-const DST=[...PARTS,{k:'p',n:'Pitch',c:PC.body.c},{k:'x',n:'Left and right',c:'#fff'},{k:'y',n:'Up and down',c:'#fff'}];
+const DST=[...PARTS,{k:'p',n:'Pitch',c:PC.body.c},{k:'x',n:'Left and right',c:'#fff'},{k:'y',n:'Up and down',c:'#fff'},{k:'flt',n:'Filter',c:'#fff'},{k:'res',n:'Resonance',c:'#fff'},{k:'echo',n:'Echo',c:'#fff'}];
+/* everything that belongs to one part, for keeping a part while the rest is rolled */
+const PARTKEYS={click:['click','ct'],smack:['smack'],air:['air','at','al','mb','b'],body:['p','body','mat','m'],tail:['tail','w'],boom:['boom','bp','bl','bd']};
 
 /* ───────── sound model: every hit is numbers from 0 to 1 plus 12 resonances ───────── */
 const KEYS=['p','boom','bp','bl','bd','body','mat','tail','click','ct','smack','air','at','al','mb','w'];
@@ -83,18 +85,25 @@ const WORDS=[['boom','Boomier','Thinner',1],['mat',0,0,1.1],['w','Warped','Clean
 function nameIt(s,c,used){
  const l=WORDS.map(([k,u,d,g])=>{const v=s[k]-c[k];return[Math.abs(v)*g,k==='mat'?(s.mat<.28?'Skin-like':s.mat<.68?'Wooden':'Metallic'):v>0?u:d]}).sort((a,b)=>b[0]-a[0]);
  return(l.find(e=>!used.includes(e[1]))||l[0])[1]}
+/* sounds learned from the user's own samples, by kind of drum: {n, by:{kind:[sound…]}}. Rolls lean toward them by TASTE.lean */
+let TASTE=null;const setTaste=t=>{TASTE=t};
+const kindOf=p=>{if(p.kind>=0)return p.kind;let b=0,bd=9e9;ROLES.forEach((R,i)=>{const d=dist(p.c,roleSound(R));if(d<bd){bd=d;b=i}});return p.kind=b};
+const KIN={1:[0],5:[13,4],6:[4],7:[11],9:[8,10],10:[9,8],11:[7],13:[5],15:[12],14:[]};           // where to look when nothing of that kind was learned
+const learnedFor=k=>{if(!TASTE)return[];for(const q of[k,...(KIN[k]||[])])if(TASTE.by[q]?.length)return TASTE.by[q];return[]};
 function rollPad(pad,wild,r=Math.random){
+ const own=TASTE&&TASTE.lean>0?learnedFor(kindOf(pad)):[];
  const c=pad.c,ref=c.boom*1.1+c.body+c.smack*.6+c.air*.7+c.click*.3,kept=[];
  for(let i=0;i<4;i++){
   if(pad.lock[i]){kept.push(pad.v[i]);continue}
   const dx=i%2?1:-1,dy=i<2?1:-1;let best,bs=-1e9;
-  for(let n=0;n<10;n++){const s=variant(c,dx,dy,wild,r),q=score(s,c,wild,ref)+.5*Math.min(1,...kept.map(k=>dist(k,s)));if(q>bs){bs=q;best=s}}
+  for(let n=0;n<10;n++){let s=variant(c,dx,dy,wild,r);if(own.length&&r()<.35+.65*TASTE.lean){const t=TASTE.lean*(.25+.5*r())*(.6+.4*wild);s=mixS([s,own[r()*own.length|0]],[1-t,t]);s.b=unitB(s.b)}
+   for(const k in pad.hold||{})if(pad.hold[k])for(const q of PARTKEYS[k])s[q]=q==='m'||q==='b'?c[q].slice():c[q];const q=score(s,c,wild,ref)+.5*Math.min(1,...kept.map(k=>dist(k,s)));if(q>bs){bs=q;best=s}}
   pad.v[i]=best;kept.push(best)}
  renamePad(pad)}
 const renamePad=pad=>{const used=[];pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])used.push(pad.n[i])});pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])return;pad.n[i]=nameIt(s,pad.c,used);used.push(pad.n[i])})};
 /* what one note does: gate cuts the drum when the note ends, rolls is 0 (off), -1 (while held) or how many */
 const NOTE0={gate:false,rolls:0,rate:3,acc:0,pit:0,lev:0,back:0,len:0};
-const newPad=(name,c,ch)=>({name,c,v:[],n:['','','',''],lock:[false,false,false,false],own:[0,0,0,0],pos:[.5,.5],sc:.05,path:{on:false,by:2,pts:[]},tw:{},ch,mods:[],mute:false,solo:false,choke:0,out:0,lvl:.8,pan:.5,flt:0,res:0,echo:0,echoT:4,note:{...NOTE0},keep:false,kind:-1});
+const newPad=(name,c,ch)=>({name,c,v:[],n:['','','',''],lock:[false,false,false,false],own:[0,0,0,0],pos:[.5,.5],sc:.05,path:{on:false,by:2,pts:[]},tw:{},ch,mods:[],mute:false,solo:false,choke:0,out:0,lvl:.8,pan:.5,flt:0,res:0,echo:0,echoT:4,note:{...NOTE0},keep:false,hold:{},kind:-1});
 
 
 /* ───────── kits ───────── */
@@ -133,12 +142,27 @@ const migrate=s=>{if(!s||s.pads?.length!==16||!s.src)return null;
   s.pads.forEach(p=>{p.path??={on:false,by:2,pts:[]};p.mods=p.mods.filter(m=>!(m.s===8&&m.d==='click')).map(m=>({...m,s:m.s===7?4:m.s===8?6:m.s}))});
   if(count&&!steps&&o[7]?.every)o[4].v=Array.from({length:o[7].every},(_,i)=>i===o[7].every-1?1:.05);
   s.src=[...o.slice(0,6),{k:'touch',n:'Touch',by:gap?1:0,curve:.5,max:o[6]?.max??.6}];s.dust=0;s.duck=0;s.dpad=0;s.rep=false;s.keys=-1;s.v=2}
- if(s.v===2){if(s.src.length!==7)return null;s.pads.forEach(p=>[p.c,...p.v].forEach(q=>q.b??=genBands(q.at)));s.src.push(...SRC2());s.bend=2;s.own=null;s.name='';s.pads.forEach((p,i)=>{p.flt=p.res=p.echo=0;p.echoT=4;p.note={...NOTE0};p.keep=false;p.kind=i});s.v=3}
+ if(s.v===2){if(s.src.length!==7)return null;s.pads.forEach(p=>[p.c,...p.v].forEach(q=>q.b??=genBands(q.at)));s.src.push(...SRC2());s.bend=2;s.own=null;s.name='';s.pads.forEach((p,i)=>{p.flt=p.res=p.echo=0;p.echoT=4;p.note={...NOTE0};p.keep=false;p.hold={};p.kind=i});s.v=3}
  return s.v===3&&s.src.length===9?s:null};
+
+/* ───────── what one note does, in words ───────── */
+const ROLLS=[[0,'Off'],[-1,'While held'],...[2,3,4,6,8,12,16,24,32].map(n=>[n,n+' hits'])],ROLLB=[1,.5,1/3,.25,1/6,.125,1/12,1/16,1/32],RATEN=['1/4','1/8','1/8 triplet','1/16','1/16 triplet','1/32','1/32 triplet','1/64','1/128'],
+ BACKN=['Off','Backwards','Leads into the hit'],BACKB=[0,.25,.5,1,2,4],BLENN=['Its own length','1/16','1/8','1/4','1/2','1 bar'],ECHON=['1/32','1/16 triplet','1/16','1/8 triplet','1/8','1/8 dotted','1/4','1/4 dotted'];
+const FLP=v=>20500*2**(-v*8.1),FHP=v=>18*2**(v*8.7),iFLP=f=>-clamp(Math.log2(20500/f)/8.1),iFHP=f=>clamp(Math.log2(f/18)/8.7);
+/* ───────── kinds of drum the listener can name, and the pad each belongs on ───────── */
+const EARS=['Kick','Snare','Clap','Hat','Cymbal','Shaker','Tom','Block','Bell'],PLACE=[0,2,3,4,13,6,8,7,12];
+const placeOf=(cls,pitch,decay)=>cls===3||cls===4?(cls===4?(decay>.5?13:5):decay>.42?5:4):cls===6?(pitch>150?9:8):cls===7?(pitch>700?7:11):PLACE[cls];
+/* tags are worked out from the sound, so nobody has to type them */
+const ROLEN=ROLES.map(r=>r[0]);
+const soundTags=(s,ch)=>{const t=[['Organic','Electronic','Experimental'][ch.indexOf(Math.max(...ch))]],br=s.air*s.at+s.click*.25-s.boom*.35;t.push(br>.42?'Bright':br<.12?'Dark':'Warm');const len=Math.max(s.boom>.1?TB(s.bl):0,s.body>.1?TT(s.tail):0,s.air>.1?TA(s.al):0);t.push(len<.09?'Short':len>.35?'Long':'Medium');return t};
+const drumTags=p=>[ROLEN[kindOf(p)],...soundTags(p.c,p.ch)];
+const kitTags=S=>{const m=[0,1,2].map(i=>S.pads.reduce((a,p)=>a+p.ch[i],0)),n={};S.pads.forEach(p=>soundTags(p.c,p.ch).slice(1).forEach(t=>n[t]=(n[t]||0)+1));const t=[['Organic','Electronic','Experimental'][m.indexOf(Math.max(...m))]];t.push(n.Bright>5?'Bright':n.Dark>7?'Dark':'Warm',(n.Long||0)>4?'Long':(n.Short||0)>7?'Short':'Medium');if(S.dust>.25)t.push('Dusty');return t};
+/* a groove as a standard MIDI file, notes 36 to 51 */
+function midiFile(q,name,bpm){const PPQ=480,out=[],vl=n=>{const o=[n&127];while(n>>=7)o.unshift(n&127|128);return o},ev=[];q.ev.forEach(([b,p,v])=>{const t=Math.round(b*PPQ);ev.push([t,1,[0x90,36+p,clamp(Math.round(v*127),1,127)]],[t+PPQ/8|0,0,[0x80,36+p,0]])});ev.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const nm=[...name].map(c=>c.charCodeAt(0)&127),us=Math.round(6e7/bpm);out.push(0,255,3,nm.length,...nm,0,255,81,3,us>>16&255,us>>8&255,us&255);let at=0;for(const[t,,m]of ev){out.push(...vl(t-at),...m);at=t}const end=Math.max(at,Math.round(q.len*PPQ));out.push(...vl(end-at),255,47,0);const u4=n=>[n>>>24,n>>16&255,n>>8&255,n&255];return Uint8Array.from([77,84,104,100,0,0,0,6,0,0,0,1,PPQ>>8,PPQ&255,77,84,114,107,...u4(out.length),...out])}
 
 /* ───────── modulators ───────── */
 const RATES=[['4 bars',16],['2 bars',8],['1 bar',4],['1/2',2],['1/4',1],['1/8',.5],['1/16',.25]],SHAPES=['Sine','Triangle','Saw','Square','Random'];
-const MODINFO={lfo:'Repeats in time with the beat.',env:'Starts on every hit and bends it while it rings.',drift:'Wanders slowly and never repeats.',steps:'Moves one step on each hit of the drum.',follow:'Rises when another drum plays, then fades.',touch:'Follows how the drum is played.'};
+const MODINFO={lfo:'Repeats in time with the beat.',env:'Starts on every hit and bends it while it rings.',drift:'Wanders slowly and never repeats.',steps:'Moves one step on each hit of the drum.',follow:'Rises when another drum plays, then fades.',touch:'Follows how the drum is played.',press:'Follows how hard you keep pressing a pad after the hit.',wheel:'Follows the mod wheel.'};
 const hash=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x)};
 const shape=(k,ph)=>{const f=ph-Math.floor(ph);return k===0?Math.sin(TAU*f):k===1?1-4*Math.abs(((f+.75)%1)-.5):k===2?1-2*f:k===3?(f<.5?1:-1):hash(Math.floor(ph))*2-1};
 const envAt=(m,t)=>{const x=t/m.len,q=m.pts;if(x<=0)return q[0][1];for(let i=1;i<q.length;i++)if(x<=q[i][0])return lerp(q[i-1][1],q[i][1],(x-q[i-1][0])/Math.max(.001,q[i][0]-q[i-1][0]));return q[q.length-1][1]};
@@ -171,4 +195,4 @@ function flatGlob(S){const o=[S.key,S.scale,S.dpad,S.rep?1:0,S.keys,S.bpm,S.bend
 const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);for(const p of S.pads)o.push(p.flt||0,p.res||0,p.echo||0);return o};
 /* S.own is a groove read from a recording: {n,bpm,len,ev:[[beat,pad,velocity]]}, used when S.groove is -1 */
 function flatSeq(S){if(S.groove<0&&S.own)return{len:S.own.len,ev:S.own.ev.slice(0,512).sort((a,b)=>a[0]-b[0])};const g=GROOVES[Math.max(0,S.groove)],per=g.per||4,o=[];let len=0;for(const k in g.t){const t=g.t[k];len=Math.max(len,t.length/per);[...t].forEach((c,j)=>{if(c==='.')return;const odd=j%2&&per===4?(g.swing||0)/4:0;o.push([Math.max(0,j/per+odd+(g.push?.[k]||0)),+k,+c/10])})}o.sort((a,b)=>a[0]-b[0]);return{len,ev:o}}
-if(typeof module!=='undefined')module.exports={freshState,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,migrate,KITS,GROOVES,ROLES,roleSound,KEYS,genModes,genBands,PARTS};
+if(typeof module!=='undefined')module.exports={freshState,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,genModes,genBands,PARTS};

@@ -32,9 +32,19 @@ CiperkiProcessor::CiperkiProcessor() : AudioProcessor (makeBuses())
     static const char* kitIds[] = { "sharedair", "finish", "dust", "duck" }; static const char* kitNames[] = { "Shared air", "Finish", "Dust", "Duck" }; static const float kitDef[] = { 0.28f, 0.45f, 0, 0 };
     for (int k = 0; k < 4; ++k) { auto* p = new juce::AudioParameterFloat (juce::ParameterID { kitIds[k], 1 }, kitNames[k], juce::NormalisableRange<float> (0, 1), kitDef[k], pct); params[(size_t) (cip::G_ROOM + k)] = p; addParameter (p); }
 
-    // start with a playable kit, even if the window is never opened
-    json = String::fromUTF8 (data::default_json, data::default_jsonSize);
-    std::vector<float> f ((size_t) data::default_binSize / sizeof (float)); std::memcpy (f.data(), data::default_bin, f.size() * sizeof (float)); apply (f, true);
+    // added in 0.2, after everything else so that automation in older projects still finds its controls
+    static const char* fxIds[] = { "filter", "resonance", "echo" }; static const char* fxNames[] = { "Filter", "Resonance", "Echo" };
+    const auto filter = juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { const auto hz = [] (double f) { return f >= 1000 ? String (f / 1000, 1) + " kHz" : String (juce::roundToInt (f)) + " Hz"; }; return std::abs (v) < 0.012f ? String ("Off") : v < 0 ? "Below " + hz (20500 * std::exp2 (v * 8.1)) : "Above " + hz (18 * std::exp2 (v * 8.7)); });
+    for (int d = 0; d < cip::kPads; ++d)
+    {
+        auto group = std::make_unique<juce::AudioProcessorParameterGroup> ("e" + String (d + 1), "Drum " + String (d + 1) + " effects", " ");
+        for (int k = 0; k < cip::kFx; ++k) { auto p = std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "d" + String (d + 1) + "_" + fxIds[k], 2 }, "Drum " + String (d + 1) + " " + fxNames[k], juce::NormalisableRange<float> (k == 0 ? -1.0f : 0.0f, 1.0f), 0.0f, k == 0 ? filter : pct); params[(size_t) (cip::FX0 + d * cip::kFx + k)] = p.get(); group->addChild (std::move (p)); }
+        addParameterGroup (std::move (group));
+    }
+
+    // start with a playable kit, even if the window is never opened: the user's own if they chose one
+    std::vector<float> f; if (! Library::startKit (json, f)) { json = String::fromUTF8 (data::default_json, data::default_jsonSize); f.resize ((size_t) data::default_binSize / sizeof (float)); std::memcpy (f.data(), data::default_bin, f.size() * sizeof (float)); }
+    apply (f, true); startTimerHz (8);
 }
 
 // ───────── state ─────────
@@ -53,26 +63,27 @@ void CiperkiProcessor::setSequence (const std::vector<float>& f, float length)
 void CiperkiProcessor::setParam (int i, float v) { if (i >= 0 && i < cip::kParams) { auto* p = params[(size_t) i]; const float n = p->convertTo0to1 (p->range.snapToLegalValue (v)); if (std::abs (p->get() - v) > 1.0e-6f) p->setValueNotifyingHost (n); } }
 void CiperkiProcessor::setJson (const String& s) { { const juce::ScopedLock l (lock); if (json == s) return; json = s; } updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); }
 
-void CiperkiProcessor::apply (const std::vector<float>& f, bool withParams)
+void CiperkiProcessor::apply (const std::vector<float>& f, bool withParams, bool v1)
 {
+    // version 1 layouts are the start of today's, so missing values are simply zero: off
     size_t at = 0; const auto take = [&] (size_t n) { std::vector<float> v; if (at + n <= f.size()) v.assign (f.begin() + (long) at, f.begin() + (long) (at + n)); at += n; return v; };
-    for (int i = 0; i < cip::kPads; ++i) setPad (i, take ((size_t) cip::kPadFlat));
-    setGlobals (take ((size_t) cip::kGlobFlat)); const auto pv = take ((size_t) cip::kParams); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
+    for (int i = 0; i < cip::kPads; ++i) { auto p = take ((size_t) (v1 ? cip::kPadFlat1 : cip::kPadFlat)); if (v1 && ! p.empty()) p.resize ((size_t) cip::kPadFlat, 0.0f); setPad (i, p); }
+    auto g = take ((size_t) (v1 ? cip::kGlobFlat1 : cip::kGlobFlat)); if (v1 && ! g.empty()) g.resize ((size_t) cip::kGlobFlat, 0.0f); setGlobals (g); auto pv = take ((size_t) (v1 ? cip::kParams1 : cip::kParams)); if (v1 && ! pv.empty()) pv.resize ((size_t) cip::kParams, 0.0f); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
     if (at + 2 <= f.size()) { const auto head = take (2); setSequence (take ((size_t) juce::jlimit (0, cip::kMaxSeq, (int) head[0]) * 3), head[1]); }
 }
 std::vector<float> CiperkiProcessor::collect() const
 {
     std::vector<float> f; for (auto& p : pads) f.insert (f.end(), p.begin(), p.end()); f.insert (f.end(), globals.begin(), globals.end()); for (auto* p : params) f.push_back (p->get()); f.insert (f.end(), sequence.begin(), sequence.end()); return f;
 }
-static constexpr int kMagic = 0x43495031; // "CIP1"
+static constexpr int kMagic1 = 0x43495031, kMagic = 0x43495032; // "CIP1", "CIP2"
 void CiperkiProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     const juce::ScopedLock l (lock); juce::MemoryOutputStream o (dest, false); o.writeInt (kMagic); o.writeFloat (windowScale); o.writeString (json); const auto f = collect(); o.writeInt ((int) f.size()); for (float v : f) o.writeFloat (v);
 }
 void CiperkiProcessor::setStateInformation (const void* d, int size)
 {
-    juce::MemoryInputStream in (d, (size_t) size, false); if (in.readInt() != kMagic) return; windowScale = juce::jlimit (0.5f, 2.5f, in.readFloat()); const auto s = in.readString(); const int n = in.readInt(); if (n < 0 || n > 20000 || in.getNumBytesRemaining() < (juce::int64) n * 4) return;
-    std::vector<float> f ((size_t) n); for (auto& v : f) { v = in.readFloat(); if (! std::isfinite (v)) v = 0; } { const juce::ScopedLock l (lock); json = s; } apply (f, true); ++stateVersion;
+    juce::MemoryInputStream in (d, (size_t) size, false); const int magic = in.readInt(); if (magic != kMagic && magic != kMagic1) return; windowScale = juce::jlimit (0.5f, 2.5f, in.readFloat()); const auto s = in.readString(); const int n = in.readInt(); if (n < 0 || n > 20000 || in.getNumBytesRemaining() < (juce::int64) n * 4) return;
+    std::vector<float> f ((size_t) n); for (auto& v : f) { v = in.readFloat(); if (! std::isfinite (v)) v = 0; } { const juce::ScopedLock l (lock); json = s; } apply (f, true, magic == kMagic1); ++stateVersion;
 }
 
 // ───────── audio ─────────
@@ -93,7 +104,7 @@ void CiperkiProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     cip::Transport t; if (auto* ph = getPlayHead()) if (const auto pos = ph->getPosition()) { t.playing = pos->getIsPlaying() && pos->getPpqPosition().hasValue(); t.ppq = pos->getPpqPosition().orFallback (0.0); t.bpm = pos->getBpm().orFallback (0.0); }
     hostPlaying = t.playing; hostBpm = t.bpm;
 
-    { const auto r = fifo.read (fifo.getNumReady()); const auto run = [&] (int start, int size) { for (int i = start; i < start + size; ++i) { const auto& e = events[(size_t) i]; switch (e.kind) { case UiEvent::hit: engine->hit (e.i, e.vel); break; case UiEvent::key: engine->keyOn (juce::jlimit (0, 15, e.i), e.semis, e.vel, e.note); break; case UiEvent::keyOff: engine->noteOff (e.note); break; case UiEvent::hear: engine->audition (e.vel); break; } } }; run (r.startIndex1, r.blockSize1); run (r.startIndex2, r.blockSize2); }
+    { const auto r = fifo.read (fifo.getNumReady()); const auto run = [&] (int start, int size) { for (int i = start; i < start + size; ++i) { const auto& e = events[(size_t) i]; switch (e.kind) { case UiEvent::hit: engine->hit (e.i, e.vel, e.note != 0); break; case UiEvent::off: engine->release (e.i); break; case UiEvent::key: engine->keyOn (juce::jlimit (0, 15, e.i), e.semis, e.vel, e.note); break; case UiEvent::keyOff: engine->noteOff (e.note); break; case UiEvent::hear: engine->audition (e.vel); break; } } }; run (r.startIndex1, r.blockSize1); run (r.startIndex2, r.blockSize2); }
 
     std::array<float*, cip::kOuts * 2> out {}; const auto render = [&] (int from, int to)
     {
@@ -102,10 +113,20 @@ void CiperkiProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     };
     int pos = 0; for (const auto m : midi)
     {
-        const auto msg = m.getMessage(); const int at = juce::jlimit (0, n, m.samplePosition); if (! (msg.isNoteOnOrOff() || msg.isAllNotesOff() || msg.isAllSoundOff())) continue; render (pos, at); pos = std::max (pos, at);
-        if (msg.isNoteOn()) engine->noteOn (msg.getNoteNumber(), msg.getFloatVelocity()); else if (msg.isNoteOff()) engine->noteOff (msg.getNoteNumber()); else if (msg.isAllSoundOff()) engine->panic();
+        const auto msg = m.getMessage(); const int at = juce::jlimit (0, n, m.samplePosition); if (! (msg.isNoteOnOrOff() || msg.isAllNotesOff() || msg.isAllSoundOff() || msg.isPitchWheel() || msg.isAftertouch() || msg.isChannelPressure() || msg.isControllerOfType (1))) continue; render (pos, at); pos = std::max (pos, at);
+        if (msg.isNoteOn()) engine->noteOn (msg.getNoteNumber(), msg.getFloatVelocity()); else if (msg.isNoteOff()) engine->noteOff (msg.getNoteNumber()); else if (msg.isAllSoundOff()) engine->panic(); else if (msg.isPitchWheel()) engine->bend ((float) (msg.getPitchWheelValue() - 8192) / 8192.0f); else if (msg.isAftertouch()) engine->pressure (msg.getNoteNumber(), (float) msg.getAfterTouchValue() / 127.0f); else if (msg.isChannelPressure()) engine->channelPressure ((float) msg.getChannelPressureValue() / 127.0f); else if (msg.isAllNotesOff()) { for (int i = 0; i < 128; ++i) engine->noteOff (i); } else if (msg.isController()) engine->wheel ((float) msg.getControllerValue() / 127.0f);
     }
     render (pos, n);
+}
+
+std::vector<cip::HitInfo> CiperkiProcessor::takeHits() { std::vector<cip::HitInfo> v; cip::HitInfo h; while (engine->popHit (h)) { v.push_back (h); if (h.pad >= 0) { tape.push_back (h); if (tape.size() > 64) tape.pop_front(); } } return v; }
+
+juce::File CiperkiProcessor::render (const std::vector<float>& sound, float velocity, const String& name) const
+{
+    if (sound.size() != (size_t) cip::kPadFlat) return {}; const double sr = getSampleRate() > 8000 ? getSampleRate() : 48000.0; auto e = std::make_unique<cip::Engine>(); e->dry = true; e->prepare (sr); e->pad[cip::kPads].back().read (sound.data()); e->pad[cip::kPads].publish(); e->audition (juce::jlimit (0.05f, 1.0f, velocity));
+    juce::AudioBuffer<float> b (2, (int) (sr * 8)); b.clear(); int n = 0; const int step = 512; float peak = 0; for (; n + step <= b.getNumSamples(); n += step) { float* o[2] = { b.getWritePointer (0, n), b.getWritePointer (1, n) }; e->process (o, 1, step, {}); const float m = b.getMagnitude (n, step); peak = std::max (peak, m); if (n > sr / 10 && m < peak * 2.0e-5f) break; }
+    if (peak < 1.0e-6f) return {}; n = std::min (n, b.getNumSamples()); b.applyGain (0.891f / peak); b.applyGainRamp (std::max (0, n - 480), std::min (n, 480), 1.0f, 0.0f); const auto file = Library::folder ("Hits").getNonexistentChildFile (juce::File::createLegalFileName (name), ".wav", false);
+    juce::WavAudioFormat wav; auto stream = std::unique_ptr<juce::OutputStream> (file.createOutputStream()); if (stream == nullptr) return {}; auto w = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (sr).withNumChannels (2).withBitsPerSample (24)); if (w == nullptr || ! w->writeFromAudioSampleBuffer (b, 0, n)) return {}; w.reset(); return file;
 }
 
 juce::AudioProcessorEditor* CiperkiProcessor::createEditor() { return new CiperkiEditor (*this); }

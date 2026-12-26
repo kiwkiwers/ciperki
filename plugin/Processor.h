@@ -1,15 +1,17 @@
 #pragma once
 #include "Engine.h"
+#include "Library.h"
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <deque>
 
 // Something the window asked for, handed to the audio thread
-struct UiEvent { enum Kind { hit, key, keyOff, hear } kind; int i; float vel, semis; int note; };
+struct UiEvent { enum Kind { hit, key, keyOff, hear, off } kind; int i; float vel, semis; int note; };
 
-class CiperkiProcessor final : public juce::AudioProcessor
+class CiperkiProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     CiperkiProcessor();
-    ~CiperkiProcessor() override = default;
+    ~CiperkiProcessor() override { stopTimer(); }
 
     void prepareToPlay (double rate, int block) override;
     void releaseResources() override {}
@@ -22,7 +24,7 @@ public:
     const juce::String getName() const override { return "ciperki"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return 3.0; }
+    double getTailLengthSeconds() const override { return 8.0; }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -38,23 +40,27 @@ public:
     void setParam (int i, float value);          // plain value, tells the host
     float getParam (int i) const { return params[(size_t) i]->get(); }
     void push (const UiEvent&);
+    std::vector<cip::HitInfo> takeHits();         // new hits since the last call; the last 64 are also remembered
+    const std::deque<cip::HitInfo>& lastHits() const { return tape; }
+    juce::File render (const std::vector<float>& sound, float velocity, const juce::String& name) const; // one hit as a WAV file
     void setJson (const juce::String&);
     juce::String getJson() const { const juce::ScopedLock l (lock); return json; }
 
     std::unique_ptr<cip::Engine> engine = std::make_unique<cip::Engine>();
     std::atomic<bool> hostPlaying { false }; std::atomic<double> hostBpm { 0 };
     std::atomic<int> stateVersion { 0 };         // goes up whenever the host loads a project or preset
-    std::atomic<float> windowScale { 1.0f };
+    std::atomic<float> windowScale { 1.0f }; std::atomic<bool> windowOpen { false };
 
 private:
     static BusesProperties makeBuses();
-    void apply (const std::vector<float>& numbers, bool withParams);
+    void apply (const std::vector<float>& numbers, bool withParams, bool version1 = false);
+    void timerCallback() override { if (! windowOpen) takeHits(); } // so hits played with the window closed are not lost
     std::vector<float> collect() const;
 
     juce::CriticalSection lock;                  // guards everything below except the event queue
     juce::String json; std::array<std::vector<float>, cip::kPads> pads; std::vector<float> globals, sequence { 0, 4 };
     std::array<juce::AudioParameterFloat*, cip::kParams> params {};
-    juce::AbstractFifo fifo { 256 }; std::array<UiEvent, 256> events {};
+    juce::AbstractFifo fifo { 256 }; std::array<UiEvent, 256> events {}; std::deque<cip::HitInfo> tape;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CiperkiProcessor)
 };
