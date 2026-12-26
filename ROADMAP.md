@@ -14,6 +14,19 @@ Collected as they come up. Nothing here is started until the word is given.
 2. **Load audio belongs in the top menu.** Today it sits under the bars of the selected drum, although it also takes whole loops and recordings.
    - Move it to the top row, for loops, recordings and sample folders.
    - Loading one sample onto a drum, or into a corner of its map, moves to the pad's right-click menu. Dropping files works as before.
+3. **A small effects chain for each drum**, for shaping how it sounds. Sources: świeżo (own plugin) and [Airwindows](https://github.com/airwindows/airwindows) (MIT, needs a credit).
+   - Suggested, not decided yet: three slots per drum in any order, two knobs per effect, movable by the modulators.
+   - Drive: świeżo's drive with four characters, Tube, Huge, Creature and Fracture.
+   - Squash: Airwindows Pop2, which lets the attack poke out and then clips it.
+   - Tape: świeżo's ToTape9 machine.
+   - Crush: świeżo's lo-fi, per drum. Dust stays for the whole kit.
+   - Tone: świeżo's EQ, cut down to low and high.
+   - Ring: świeżo's ring modulator, its carrier tuned to the drum.
+   - Spring: świeżo's spring reverb. One shared tank with an amount per drum: a full tank costs about 4% of a core, so sixteen would cost about 60%.
+   - Maybe: świeżo's radio (Przyjąłem, odbiór) and Airwindows WoodenBox.
+4. **A really good transient shaper**, built into every drum and not taking a slot.
+   - ciperki makes the hits itself, so it knows exactly when each one lands and how hard. Nothing has to be detected, soft hits are shaped as well as loud ones, and there is no added delay.
+   - Attack and Sustain, plus how long the attack lasts. Both movable by the modulators and automatable.
 
 ## Ideas, not planned yet
 
