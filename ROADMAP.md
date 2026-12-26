@@ -1,5 +1,11 @@
 # Plans
 
+## Next build
+
+1. **Roll listens.** It plays each candidate and picks by the sound, not by the numbers behind it, so the corners of a map end up further apart. Harsh and weak results are thrown out, and the corners are named after what you hear. The next roll is prepared in the background, so the button stays instant.
+2. **Click works on every drum.** Click and Click tone are rebuilt so you hear them on hats, rims, bells and glass too, not only on kicks and toms.
+3. **Hats and congas feel played.** Hats change their tone more from soft to hard, as real ones do. Repeated congas and other hand drums land in slightly different places. Fast doubles alternate hands, and the second hit is softer.
+
 ## Built in 0.3
 
 - **Every drum on its own output**, with one click, named after the drums.
@@ -23,7 +29,6 @@ The library, dragging hits and grooves into Live, protecting drums, note length,
 - **Drums that break.** Hard hits wear a drum out: the skin loosens, rattles appear, cracks split the tone. Rest or a Mend button heals it.
 - **Hit the drums with any sound.** A voice or guitar on another track strikes the drums instead of a stick.
 - **Freeze.** Hold a note and the drum stops fading, so a cymbal hangs in the air as a chord.
-- **Two hands.** Fast doubles alternate hands, and the second hit lands softer and somewhere slightly different.
 - **Roll learns your taste** from what you keep and what you skip.
 
 ## Left out on purpose
