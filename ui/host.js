@@ -50,10 +50,10 @@ const Host=(()=>{
  H.match=async(x,sr,progress)=>{await ear();give(x,Math.floor(sr*4));if(!M.ck_match_begin(sr))return null;await run(()=>M.ck_match_step(),progress);return read(M.ck_match_result())};
  /* what is in this recording? x is mono at 48 kHz */
  H.listen=async(x,progress)=>{await ear();give(x,48000*600);M.ck_listen_begin();await run(()=>M.ck_listen_step(),progress);M.ck_listen_info();const[nd,ne,bpm,beats,start,loop,hits]=F(M.ck_info(),7),drums=[];
-  for(let i=0;i<nd;i++){M.ck_listen_drum(i);const[cls,conf,count,at,gap,alone,mix,pitch,decay]=F(M.ck_info(),9);const p=M.ck_listen_cut(i,57600),n=F(M.ck_info(),1)[0];drums.push({cls,conf,count,at,gap,alone:!!alone,mix,pitch,decay,cut:F(p,n).slice()})}
+  for(let i=0;i<nd;i++){M.ck_listen_drum(i);const[cls,conf,count,at,gap,alone,mix,pitch,decay,loud]=F(M.ck_info(),10);const p=M.ck_listen_cut(i,57600),n=F(M.ck_info(),1)[0];drums.push({cls,conf,count,at,gap,alone:!!alone,mix,pitch,decay,loud,cut:F(p,n).slice()})}
   const ev=[],q=F(M.ck_listen_events(),ne*3).slice();for(let i=0;i<ne;i++)ev.push([q[i*3],q[i*3+1],q[i*3+2]]);return{drums,ev,bpm,beats,start,loop:!!loop,hits}};
  H.rebuild=async(i,progress)=>{if(!M.ck_match_drum(i))return null;await run(()=>M.ck_match_step(),progress);return read(M.ck_match_result())};
  H.retake=async(i,k)=>{if(!M.ck_match_take(i,k))return null;await run(()=>M.ck_match_step());return read(M.ck_match_result())};
  /* one sample from a folder: its kind and a first guess at its sound, without the slow comparing */
- H.taste=async x=>{await ear();give(x,48000*3);M.ck_listen_begin();while(M.ck_listen_step()<1);M.ck_hear();const a=Array.from(F(M.ck_info(),11)),cls=a.slice(0,9).indexOf(Math.max(...a.slice(0,9)));if(a[10]<1||a[10]>3||a[cls]<.45)return null;M.ck_listen_drum(0);const d=F(M.ck_info(),9);const kind=placeOf(cls,d[7],d[8]);if(!M.ck_match_begin(48000))return null;await tick();return{kind,s:read(M.ck_match_guess())}};
+ H.taste=async(x,hint=-1)=>{await ear();give(x,48000*3);M.ck_listen_begin();while(M.ck_listen_step()<1);M.ck_hear();const a=Array.from(F(M.ck_info(),11)),cls=a.slice(0,9).indexOf(Math.max(...a.slice(0,9)));if(a[10]<1||a[10]>3||a[cls]<.45&&hint<0)return null;M.ck_listen_drum(0);const d=F(M.ck_info(),9);const kind=hint>=0?hint:placeOf(cls,d[7],d[8]);if(!M.ck_match_begin(48000))return null;await tick();return{kind,s:read(M.ck_match_guess())}};
  return H})();

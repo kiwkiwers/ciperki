@@ -152,6 +152,9 @@ const FLP=v=>20500*2**(-v*8.1),FHP=v=>18*2**(v*8.7),iFLP=f=>-clamp(Math.log2(205
 /* ───────── kinds of drum the listener can name, and the pad each belongs on ───────── */
 const EARS=['Kick','Snare','Clap','Hat','Cymbal','Shaker','Tom','Block','Bell'],PLACE=[0,2,3,4,13,6,8,7,12];
 const placeOf=(cls,pitch,decay)=>cls===3||cls===4?(cls===4?(decay>.5?13:5):decay>.42?5:4):cls===6?(pitch>150?9:8):cls===7?(pitch>700?7:11):PLACE[cls];
+/* sample packs usually say what a file is, in its name or its folder */
+const HINT=[[/kick|\bkik|\bbd/,0],[/snare|\bsnr|\bsn\b|\bsd/,2],[/clap|\bcp/,3],[/open.?h|\boh|hat.?open/,5],[/hat|\bc?hh/,4],[/shak|tamb|cabasa|maraca/,6],[/rim|stick/,7],[/hi.?tom|\bht/,9],[/lo.?tom|\blt/,8],[/tom/,8],[/conga|bongo|tabla|djemb/,10],[/wood|clave|block/,11],[/bell|triang|glock/,12],[/crash|ride|cymb|splash|china/,13]];
+const hintOf=path=>{const l=path.toLowerCase().replace(/\.[a-z0-9]+$/,'').replace(/[_\d-]+/g,' ').split(/[\\/]/).reverse();for(const q of l.slice(0,3)){const h=HINT.find(([r])=>r.test(q));if(h)return h[1]}return-1};
 /* tags are worked out from the sound, so nobody has to type them */
 const ROLEN=ROLES.map(r=>r[0]);
 const soundTags=(s,ch)=>{const t=[['Organic','Electronic','Experimental'][ch.indexOf(Math.max(...ch))]],br=s.air*s.at+s.click*.25-s.boom*.35;t.push(br>.42?'Bright':br<.12?'Dark':'Warm');const len=Math.max(s.boom>.1?TB(s.bl):0,s.body>.1?TT(s.tail):0,s.air>.1?TA(s.al):0);t.push(len<.09?'Short':len>.35?'Long':'Medium');return t};
@@ -195,4 +198,4 @@ function flatGlob(S){const o=[S.key,S.scale,S.dpad,S.rep?1:0,S.keys,S.bpm,S.bend
 const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);for(const p of S.pads)o.push(p.flt||0,p.res||0,p.echo||0);return o};
 /* S.own is a groove read from a recording: {n,bpm,len,ev:[[beat,pad,velocity]]}, used when S.groove is -1 */
 function flatSeq(S){if(S.groove<0&&S.own)return{len:S.own.len,ev:S.own.ev.slice(0,512).sort((a,b)=>a[0]-b[0])};const g=GROOVES[Math.max(0,S.groove)],per=g.per||4,o=[];let len=0;for(const k in g.t){const t=g.t[k];len=Math.max(len,t.length/per);[...t].forEach((c,j)=>{if(c==='.')return;const odd=j%2&&per===4?(g.swing||0)/4:0;o.push([Math.max(0,j/per+odd+(g.push?.[k]||0)),+k,+c/10])})}o.sort((a,b)=>a[0]-b[0]);return{len,ev:o}}
-if(typeof module!=='undefined')module.exports={freshState,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,genModes,genBands,PARTS};
+if(typeof module!=='undefined')module.exports={freshState,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS};

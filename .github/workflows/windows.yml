@@ -1,7 +1,7 @@
 name: Windows build
 on:
   push:
-    branches: [main]
+    branches: [main, next]
     paths-ignore: ['**.md']
   workflow_dispatch:
 permissions:
@@ -54,12 +54,16 @@ jobs:
           [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Left, $s.Top, 0, 0, $b.Size)
           $b.Save("$PWD\window.png")
           Stop-Process $app
+      - name: Drag a hit into another program
+        timeout-minutes: 3
+        run: .github/drag-test.ps1 -App "$PWD\build\ciperki_artefacts\Release\Standalone\ciperki.exe"
       - name: Pack
         run: |
           New-Item -ItemType Directory out | Out-Null
           Copy-Item -Recurse build\ciperki_artefacts\Release\VST3\ciperki.vst3 out\
           Copy-Item README.md, ui\host-grotesk-license.txt out\
       - name: Put it on the Releases page
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
