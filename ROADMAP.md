@@ -5,6 +5,8 @@
 1. **Roll listens.** It plays each candidate and picks by the sound, not by the numbers behind it, so the corners of a map end up further apart. Harsh and weak results are thrown out, and the corners are named after what you hear. The next roll is prepared in the background, so the button stays instant.
 2. **Click works on every drum.** Click and Click tone are rebuilt so you hear them on hats, rims, bells and glass too, not only on kicks and toms.
 3. **Hats and congas feel played.** Hats change their tone more from soft to hard, as real ones do. Repeated congas and other hand drums land in slightly different places. Fast doubles alternate hands, and the second hit is softer.
+4. **Roll only this.** Right-click any bar, a part or an effect, to roll just that one. Works on one drum or the whole kit. What is locked or protected stays.
+5. **Save the kit as samples.** All 16 drums as WAV files in one folder, soft and hard, with their variations, ready for a Drum Rack or another project.
 
 ## Built in 0.3
 
