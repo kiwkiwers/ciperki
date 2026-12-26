@@ -2,13 +2,20 @@
 
 ## Next build
 
-1. **Simplify.** One bar on every pad that makes the drum calmer, with a fabric as the word under it. Right-click opens all six fabrics as bars, to layer them. It changes how the drum is calculated and is not a filter afterwards. At 100% one plain tone or one click is left. Like the other bars it also works on the whole kit and can be automated from Live, and drums that don't use it sound exactly as before.
-   - **Silk** takes out dissonance and metal: the overtones agree with each other.
-   - **Wool** makes the hit softer and the sound darker and warmer.
-   - **Cotton** damps it: shorter and drier, like a pillow in a kick.
-   - **Linen** thins it out: less low end, fewer layers.
-   - **Hemp** breaks the noise into a few rough, separate grains.
-   - **Polyester** takes out everything natural: a clean tone with small static clicks.
+1. **Simplify and Complicate.** One bar on every pad with the drum as it is in the middle. Left makes it calmer with a fabric, right makes it richer with something hard or raw. The word under the bar says which one. Right-click opens all six pairs as bars with a middle, to mix them freely. The left half is made and tuned first.
+
+   | Simplify | Complicate | What the pair moves |
+   | --- | --- | --- |
+   | **Silk** | **Rust** | Overtones that agree with each other, or that clash and beat |
+   | **Wool** | **Glass** | A soft, dark hit, or a hard, bright one that splinters |
+   | **Cotton** | **Stone** | Short and dry, or long and ringing |
+   | **Linen** | **Lead** | Thin and light with fewer layers, or heavy and dense with more low end |
+   | **Hemp** | **Sand** | A few rough, separate grains, or a thick texture that never sits still |
+   | **Polyester** | **Bark** | A clean tone with small static clicks, or uneven and alive, every hit different |
+
+   - It changes how the drum is calculated and is not a filter afterwards. Fully left, one plain tone or one click remains.
+   - Complicate adds things inside the drum: overtones, grains, differences between hits. It adds no distortion, no loudness and no rattles.
+   - Like the other bars it also works on the whole kit and can be automated from Live. Drums that don't use it sound exactly as before.
 2. **Minimal glitch kits** built around Hemp and Polyester, each with its own rhythm.
 
 ## Built in 0.5
