@@ -22,9 +22,9 @@ bool dragFileOut (const juce::File& file)
 
     if (SUCCEEDED (SHCreateItemFromParsingName (file.getFullPathName().toWideCharPointer(), nullptr, IID_PPV_ARGS (&item))) && SUCCEEDED (item->BindToHandler (nullptr, BHID_DataObject, IID_PPV_ARGS (&data))))
     {
-        const auto log = juce::SystemStats::getEnvironmentVariable ("CIPERKI_DRAG_LOG", {}); GUITHREADINFO g {}; g.cbSize = sizeof g; GetGUIThreadInfo (0, &g); char cls[80] {}; if (g.hwndCapture) GetClassNameA (g.hwndCapture, cls, 80); const auto before = juce::String ("DRAG button ") + (GetKeyState (VK_LBUTTON) < 0 ? "down " : "up ") + (GetAsyncKeyState (VK_LBUTTON) < 0 ? "really down" : "really up") + ", captured by " + cls; const auto t0 = juce::Time::getMillisecondCounter();
+        const auto log = juce::SystemStats::getEnvironmentVariable ("CIPERKI_DRAG_LOG", {}); GUITHREADINFO g {}; g.cbSize = sizeof g; GetGUIThreadInfo (0, &g); char cls[80] {}; if (g.hwndCapture) GetClassNameA (g.hwndCapture, cls, 80); juce::String before ("DRAG button "); before << (GetKeyState (VK_LBUTTON) < 0 ? "down" : "up") << (GetAsyncKeyState (VK_LBUTTON) < 0 ? " really down" : " really up") << ", captured by " << cls; const auto t0 = juce::Time::getMillisecondCounter();
         ReleaseCapture(); DWORD effect = DROPEFFECT_NONE; const HRESULT hr = SHDoDragDrop (nullptr, data, nullptr, DROPEFFECT_COPY, &effect); dropped = hr == DRAGDROP_S_DROP && effect != DROPEFFECT_NONE;
-        if (log.isNotEmpty()) juce::File (log).appendText (before + ", result " + juce::String::toHexString ((int) hr) + ", effect " + juce::String ((int) effect) + " after " + juce::String (juce::Time::getMillisecondCounter() - t0) + " ms\n");
+        before << ", result " << juce::String::toHexString ((int) hr) << ", effect " << (int) effect << " after " << (int) (juce::Time::getMillisecondCounter() - t0) << " ms"; if (log.isNotEmpty()) juce::File (log).appendText (before + juce::newLine.getDefault());
     }
 
     if (data != nullptr) data->Release(); if (item != nullptr) item->Release(); if (ole) OleUninitialize(); return dropped;
