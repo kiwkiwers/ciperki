@@ -3,7 +3,7 @@
 #include "Match.h"
 #include <memory>
 #define API extern "C" __attribute__ ((used, visibility ("default")))
-static cip::Engine* E = nullptr; static cip::Engine* O = nullptr; static float in_[4096], outL[4096], outR[4096], info[128]; static std::vector<float> big;
+static cip::Engine* E = nullptr; static cip::Engine* O = nullptr; static float in_[20480], outL[4096], outR[4096], info[128]; static std::vector<float> big;
 API float* ck_in() { return in_; }
 API float* ck_left() { return outL; }
 API float* ck_right() { return outR; }
@@ -13,7 +13,7 @@ API void ck_pad (int i) { E->pad[i].back().read (in_); E->pad[i].publish(); }
 API void ck_glob() { E->glob.back().read (in_); E->glob.publish(); }
 API void ck_params (int n) { for (int i = 0; i < n && i < cip::kParams; ++i) E->param[i] = in_[i]; }
 API void ck_param (int i, float v) { if (i >= 0 && i < cip::kParams) E->param[i] = v; }
-API void ck_seq (int n, float len) { auto& q = E->seq.back(); q.n = n < cip::kMaxSeq ? n : cip::kMaxSeq; q.len = len; for (int i = 0; i < q.n; ++i) q.e[i] = { in_[i * 3], in_[i * 3 + 1], in_[i * 3 + 2] }; E->seq.publish(); }
+API void ck_seq (int n, float len) { auto& q = E->seq.back(); q.n = n < cip::kMaxSeq ? n : cip::kMaxSeq; q.len = len; for (int i = 0; i < q.n; ++i) q.e[i] = { in_[i * 5], in_[i * 5 + 1], in_[i * 5 + 2], in_[i * 5 + 3], in_[i * 5 + 4] }; E->seq.publish(); }
 API void ck_preview (int on) { E->preview = on != 0; }
 API void ck_hit (int i, float vel, int held) { E->hit (i, vel, held != 0); }
 API void ck_off (int i) { E->release (i); }

@@ -30,7 +30,7 @@ enum PadParam { X, Y, T_CLICK, T_SMACK, T_AIR, T_BODY, T_TAIL, T_BOOM, T_PITCH, 
 enum FxParam { F_FILTER, F_RESO, F_ECHO, kFx };
 enum FyParam { Y_WIDTH, Y_ATTACK, Y_SUSTAIN, Y_RING, Y_DRIVE, Y_CRUSH, Y_SQUASH, Y_OPEN, Y_SPACE, kFy };
 enum { G_ROOM = kPads * kPP, G_FIN, G_DUST, G_DUCK, FX0, G_SPRING = FX0 + kPads * kFx, FY0, kParams = FY0 + kPads * kFy };
-constexpr int kTw = 11, kPadRest = 1 + kTw + 3 + 3 + 96 + 1 + 36 + 3 + 11 + kFy + 5, kPadFlat = kAnch * kSnd + kPadRest, kSrc = 9, kSrcFlat = 24, kGlobFlat = 8 + kSrc * kSrcFlat, kMaxSeq = 512, kSnip = 96000;
+constexpr int kTw = 11, kPadRest = 1 + kTw + 3 + 3 + 96 + 1 + 36 + 3 + 11 + kFy + 5, kPadFlat = kAnch * kSnd + kPadRest, kSrc = 9, kSrcFlat = 24, kGlobFlat = 8 + kSrc * kSrcFlat, kMaxSeq = 4096, kSnip = 96000;
 // layouts of earlier versions: see upgradePad
 constexpr int kPadFlat1 = 492, kSrc1 = 7, kGlobFlat1 = 8 + kSrc1 * kSrcFlat, kParams1 = 180, kPadFlat2 = 508, kParams2 = 228;
 constexpr double kRollBeats[9] = { 1, .5, 1 / 3., .25, 1 / 6., .125, 1 / 12., 1 / 16., 1 / 32. }, kBackBeats[6] = { 0, .25, .5, 1, 2, 4 }, kEchoBeats[8] = { .125, 1 / 6., .25, 1 / 3., .5, .75, 1, 1.5 };
@@ -97,7 +97,7 @@ template <class T> struct Handover {
 };
 
 struct HitInfo { int pad = 0; float vel = 0, x = 0, y = 0, dur = 0, fromX = -1, fromY = -1, n = 0, semis = 0, flt = 0, res = 0, fx[kFy] {}; Sound s {}; };
-struct SeqEvent { float beat, pad, vel; };
+struct SeqEvent { float beat, pad, vel, x = -1, y = 0; }; // x below 0: the hit lands where the drum's own map says
 struct Snip { int n = 0; float rate = 48000; float d[kSnip] {}; }; // a piece of a recording, to hear what was found in it
 struct Transport { bool playing = false; double ppq = 0, bpm = 0; };
 
@@ -146,6 +146,7 @@ public:
         if (p.rollN && p.audible) { r.on = true; r.held = isHeld; r.n = p.rollN > 0 ? p.rollN : isHeld ? 1 << 30 : 4; r.k = 1; r.vel = vel; r.gap = gapOf (p, 0); r.next = now + r.gap; if (r.n < 2) r.on = false; }
         trigger (voice[i], i, vel * rollLevel (p, 0), 0, i);
     }
+    float spotX = -1, spotY = 0; // the spot of the step being played, for the next trigger only
     void release (int i) { if (i < 0 || i >= kPads) return; held[i] = false; pressT[i] = 0; const auto& p = pad[i].get(); if (p.rollN < 0 || p.gate) roll[i].on = false; if (p.gate && voice[i].on) voice[i].ogk = (float) std::exp (-dt / .009); }
     void bend (float x) { bendT = std::max (-1.f, std::min (1.f, x)); }   // -1..1, the range is a kit setting
     void wheel (float x) { wheelT = clamp01 (x); }
@@ -180,7 +181,7 @@ private:
     static constexpr int kBlk = 32, kFdn = 4096, kHq = 64; static constexpr float kTank = .26f;
     struct Pend { int in; float amp; int kind; };
     struct Voice {
-        bool on = false; int pi = 0, note = -1; float semis = 0, damp = 0, level = 0; double t = 0; float vel = 1, jx = 0, jy = 0, hx = .5f, hy = .5f; float cn = 0, cgap = 0; float str = 1;
+        bool on = false; int pi = 0, note = -1; float semis = 0, damp = 0, level = 0; double t = 0; float vel = 1, jx = 0, jy = 0, hx = .5f, hy = .5f, sx = -1, sy = 0; float cn = 0, cgap = 0; float str = 1;
         alignas (32) float re[kRes] {}, im[kRes] {}, c[kRes] {}, s[kRes] {}, sg[kRes] {}, jit[kRes] {}, det[kRes] {}, gl[kRes] {}; int nr = 0, nd = 0; bool coef = false; float lastSig[8] {};
         double bph[2] {}, benv[2] {}; double bt[2] {}; int bs = 0; float bfade[2] {};
         alignas (32) float n1[kBands] {}, n2[kBands] {}, n3[kBands] {}, n4[kBands] {}, eMain[kBands] {}, ePre[kBands] {}, gb[kBands] {}, gbT[kBands] {}; FastNoise nz; Noise8 nb; float sq[6] {};
@@ -222,7 +223,7 @@ private:
         const auto& q = seq.get(); if (q.n == 0) return len; const double a = beats, eps = bps * .5; if (std::abs (a - seqCur) > .25) seqCur = a - eps;
         const double bar = std::floor (a / q.len) * q.len; double nextAt = 1e18;
         for (int lap = -1; lap < 2; ++lap) { const double at0 = bar + lap * q.len; const float from = (float) (std::max (0., seqCur) - at0); // events are sorted by beat
-            for (const SeqEvent* e = std::lower_bound (q.e, q.e + q.n, from, [] (const SeqEvent& x, float b) { return x.beat < b; }); e < q.e + q.n; ++e) { const double at = at0 + e->beat; if (at < seqCur) continue; if (at < a + eps) hit ((int) e->pad, e->vel); else { nextAt = std::min (nextAt, at); break; } } }
+            for (const SeqEvent* e = std::lower_bound (q.e, q.e + q.n, from, [] (const SeqEvent& x, float b) { return x.beat < b; }); e < q.e + q.n; ++e) { const double at = at0 + e->beat; if (at < seqCur) continue; if (at < a + eps) { spotX = e->x; spotY = e->y; hit ((int) e->pad, e->vel); spotX = -1; } else { nextAt = std::min (nextAt, at); break; } } }
         seqCur = a + eps; return std::max (1, std::min (len, (int) std::ceil ((nextAt - a) / bps - .5)));
     }
 
@@ -267,7 +268,7 @@ private:
     }
     // The sound at this moment: position, mixing, tweaks, modulation, tuning
     bool resolve (Voice& v) {
-        const int i = v.pi; const PadState& p = pad[i].get(); float x, y; if (p.pathOn && p.np > 1) { x = v.hx; y = v.hy; } else padPos (p, i, v.cn, x, y); bool live = false; float add[7] {}, af[3] {}, ay[kFy] {}, dx = 0, dy = 0; const Ctx h { v.cn, v.cgap, v.vel, v.t, i };
+        const int i = v.pi; const PadState& p = pad[i].get(); float x, y; if (p.pathOn && p.np > 1) { x = v.hx; y = v.hy; } else padPos (p, i, v.cn, x, y); if (v.sx >= 0) { x = v.sx; y = v.sy; } bool live = false; float add[7] {}, af[3] {}, ay[kFy] {}, dx = 0, dy = 0; const Ctx h { v.cn, v.cgap, v.vel, v.t, i };
         for (int k = 0; k < p.nm; ++k) { const float a = srcVal (p.mods[k].s, h, live) * p.mods[k].a; const int d = p.mods[k].d; if (d == 7) dx += a * .5f; else if (d == 8) dy -= a * .5f; else if (d >= 0 && d < 7) add[d] += a; else if (d >= 9 && d < 12) af[d - 9] += a; else if (d >= 12 && d < 12 + kFy) ay[d - 12] += a; }
         for (int k = 0; k < kFy; ++k) { const float a = (i < kPads ? param[FY0 + i * kFy + k].load (std::memory_order_relaxed) : p.aFx[k]) + ay[k]; v.fa[k] = k == Y_ATTACK || k == Y_SUSTAIN ? std::max (-1.f, std::min (1.f, a)) : clamp01 (a); }
         if (i < kPads) { const auto fx = [&] (int k) { return param[FX0 + i * kFx + k].load (std::memory_order_relaxed) + af[k]; }; v.flt = std::max (-1.f, std::min (1.f, fx (F_FILTER))); v.res = clamp01 (fx (F_RESO)); echoAmt[i] = clamp01 (fx (F_ECHO)); } else { v.flt = p.aFlt; v.res = p.aRes; }
@@ -311,7 +312,7 @@ private:
         const bool was = v.on && v.pi == i && (v.semis == semis || &v < voice + kPads); if (v.og < 1 && was) { for (int k = 0; k < kRes; ++k) { v.re[k] *= v.og; v.im[k] *= v.og; } for (auto& x : v.benv) x *= v.og; for (auto& x : v.eMain) x *= v.og; v.eSm *= v.og; v.eCl *= v.og; v.xb *= v.og; v.te *= v.og; if (v.plate.on) v.plate.damp (v.og); if (v.og < .5f) v.loop.on = false; } if (! v.on) { v.ll = v.lr2 = v.dcL = v.dcR = 0; std::memset (v.fs, 0, sizeof v.fs); v.fg = 0; } else if (! was) { v.dcL += v.ll; v.dcR += v.lr2; } v.og = v.ogk = 1;
         const bool bk = p.back > 0; if (bk && was) { v.dcL += v.ll; v.dcR += v.lr2; } if (! was || bk || v.back) { std::memset (v.re, 0, sizeof v.re); std::memset (v.im, 0, sizeof v.im); v.bfade[0] = v.bfade[1] = 0; v.benv[0] = v.benv[1] = 0; for (auto& e : v.eMain) e = 0; for (auto& e : v.ePre) e = 0; v.coef = false; v.xb = 0; v.te = 0; v.fmb.reset(); v.loop.on = v.plate.on = false; if (! was) { for (auto& q : v.tex) { q.kind = -1; q.g = q.gT = 0; } v.fx = DrumFx(); } } if (v.dg < 1) { v.dg = 1; v.loop.on = v.plate.on = false; }
         v.pi = i; v.semis = semis; v.note = -1; v.damp = 0; v.t = 0; v.vel = vel; v.cn = r.n; v.cgap = (float) std::min (gap, 1e4); v.out = p.out; v.fresh = ! was;
-        const float a = v.rng.uni() * 2 * (float) kPi, rad = std::sqrt (v.rng.uni()) * p.sc; v.jx = std::cos (a) * rad; v.jy = std::sin (a) * rad; float bx, by_; padPos (p, i, r.n, bx, by_); if (p.pathOn) { v.hx = bx; v.hy = by_; }
+        const float a = v.rng.uni() * 2 * (float) kPi, rad = std::sqrt (v.rng.uni()) * p.sc; v.jx = std::cos (a) * rad; v.jy = std::sin (a) * rad; float bx, by_; padPos (p, i, r.n, bx, by_); v.sx = spotX; v.sy = spotY; if (v.sx >= 0) { bx = v.sx; by_ = v.sy; } if (p.pathOn) { v.hx = bx; v.hy = by_; }
         const float o = p.ch[0]; for (int k = 0; k < kRes; ++k) { v.jit[k] = still ? 1 : std::max (.1f, 1 + v.rng.bi() * .5f * o); v.det[k] = (hash01 (k * 1.7f + 3) * 2 - 1) * o * .0042f; v.gl[k] = hash01 (k * 3.3f + p.a[0].k[P] * 50) * 2 - 1; }
         resolve (v); const Sound& s = v.cur; r.last = now; r.vel = vel; v.back = 0; v.u = 0; { const float hard = clamp01 (vel); const float dom = std::max (s.k[BODY] > .1f ? TT (s.k[TAIL]) * s.k[BODY] : 0.f, std::max (s.k[AIR] > .1f ? TA (s.k[AL]) * s.k[AIR] : 0.f, s.k[BOOM] > .1f ? TB (s.k[BL]) * s.k[BOOM] * .6f : 0.f)); v.hitLen = std::max (.005f, std::min (.03f, dom * .2f)); v.tc.hard = hard; v.tc.seed = p.seed; v.tc.dt = dt; } update (v, true); pickTextures (v, was && ! bk);
         v.normT = targetNorm (v); if (v.fresh || bk) { v.norm = v.normT; v.bodyG = v.bodyGT; v.boomG = v.boomGT; std::memcpy (v.gb, v.gbT, sizeof v.gb); v.wm = v.wmT; v.wf = v.wfT; v.wl = v.wlT; v.wp = v.wpT; v.hissG = v.hissT; }
