@@ -5,7 +5,7 @@
 void passSpaceToHost (void* windowHandle);
 
 // Starts a real file drag that any program can accept. The mouse button is already down (HostKeys.cpp)
-void dragFilesOut (const juce::StringArray&);
+bool dragFileOut (const juce::File&); // true when something took it
 
 // The window: the interface in ui/ shown in a web view, plus the messages between it and the engine
 class CiperkiEditor final : public juce::AudioProcessorEditor, private juce::Timer

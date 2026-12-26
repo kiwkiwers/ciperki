@@ -87,7 +87,11 @@ void CiperkiEditor::sendOut (const String& kind, const String& name, const var& 
     else if (kind == "midi") { juce::MemoryOutputStream m; if (juce::Base64::convertFromBase64 (m, what.toString())) { f = Library::folder ("Grooves").getNonexistentChildFile (juce::File::createLegalFileName (name), ".mid", false); if (! f.replaceWithData (m.getData(), m.getDataSize())) f = juce::File(); } }
     const auto say = [this] (const String& t) { if (web) web->emitEventIfBrowserIsVisible ("note", t); }; if (f == juce::File()) { say ("Couldn't write the file."); return; }
     if (! drag) { say ("Saved as " + f.getFileName() + " in Documents, ciperki, " + f.getParentDirectory().getFileName() + "."); return; }
-    const juce::StringArray files { f.getFullPathName() }; juce::MessageManager::callAsync ([files] { dragFilesOut (files); });
+    juce::MessageManager::callAsync ([f, me = juce::Component::SafePointer<CiperkiEditor> (this)]
+    {
+        const bool taken = dragFileOut (f); if (me == nullptr || ! me->web) return; // the DAW may close the window during the drag
+        me->web->emitEventIfBrowserIsVisible ("note", taken ? "Handed over " + f.getFileName() + "." : "Nothing took it, but " + f.getFileName() + " is in Documents, ciperki, " + f.getParentDirectory().getFileName() + ".");
+    });
 }
 
 void CiperkiEditor::sendState (bool again)
