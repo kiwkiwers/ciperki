@@ -13,7 +13,12 @@
    - It changes how the drum is calculated and is not a filter afterwards. Fully left, one plain tone or one click remains.
    - Complicate adds things inside the drum: overtones, grains, rattles, differences between hits. It adds no distortion and no loudness.
    - Like the other bars it also works on the whole kit and can be automated from Live. Drums that don't use it sound exactly as before.
-2. **Minimal glitch kits** built around Polyester, often together with Porcelain: tiny, clean and hard. Each with its own rhythm.
+2. **Tiny sounds.** New ingredients to build minimal, glitchy drums from: single clicks, sine pips, mains hum, relays, modem chirps and a searching hard drive. They are chosen like any other Texture or Body, blend on the map, and are calculated, not sampled.
+3. **Minimal glitch kits** built from the tiny sounds and Polyester, often together with Porcelain: tiny, clean and hard. Each with its own rhythm.
+4. **Lilt.** A switch for each pattern that plays a rhythm with the uneven timing it has where it comes from, instead of on an even grid. Off, everything is exactly as it is now.
+   - It moves every lane of the pattern, also the ones you add, and the dots on the page show it. Swing and the timing of single lanes still work on top. MIDI dragged out keeps it.
+   - The timings come from published measurements, with their source, such as those for samba, candombe and Malian djembe music. A rhythm nobody has measured gets no made-up lilt, and says so.
+   - Any lilt can be borrowed for your own patterns.
 
 ## Built in 0.5
 
