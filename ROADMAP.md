@@ -11,6 +11,9 @@ Collected as they come up. Nothing here is started until the word is given.
    - Add one click that gives all 16 drums their own output, and one that brings them all back to Main.
    - Name the outputs so they are easy to match to drums in Live.
    - Today a drum on its own output skips Shared air, Dust and Finish. Decide what should still reach it.
+2. **Load audio belongs in the top menu.** Today it sits under the bars of the selected drum, although it also takes whole loops and recordings.
+   - Move it to the top row, for loops, recordings and sample folders.
+   - Loading one sample onto a drum, or into a corner of its map, moves to the pad's right-click menu. Dropping files works as before.
 
 ## Ideas, not planned yet
 
