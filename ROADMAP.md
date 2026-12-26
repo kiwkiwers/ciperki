@@ -2,6 +2,16 @@
 
 Everything on the first list is built, in version 0.2: the library, dragging hits and grooves into Live, protecting drums, note length, rolls, backwards hits, pitch bend, mod wheel, pressure, a filter and an echo per drum, taking recordings apart, their grooves, learning from a sample folder, and six quality of life features.
 
+## Next build
+
+Collected as they come up. Nothing here is started until the word is given.
+
+1. **Every drum on its own output**, for mixing and processing in Live.
+   - The base exists: Mix, then the word "Main" under a drum, sends it to Out 1 to 16. It has not been tested in Live yet.
+   - Add one click that gives all 16 drums their own output, and one that brings them all back to Main.
+   - Name the outputs so they are easy to match to drums in Live.
+   - Today a drum on its own output skips Shared air, Dust and Finish. Decide what should still reach it.
+
 ## Ideas, not planned yet
 
 - **Drums that break.** Hard hits wear a drum out: the skin loosens, rattles appear, cracks split the tone. Rest or a Mend button heals it.
