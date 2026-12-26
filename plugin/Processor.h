@@ -42,6 +42,7 @@ public:
     void push (const UiEvent&);
     std::vector<cip::HitInfo> takeHits();         // new hits since the last call; the last 64 are also remembered
     const std::deque<cip::HitInfo>& lastHits() const { return tape; }
+    static int layoutOf (const std::vector<float>&); // the version that wrote these numbers
     juce::File render (const std::vector<float>& sound, float velocity, const juce::String& name) const; // one hit as a WAV file
     void setJson (const juce::String&);
     juce::String getJson() const { const juce::ScopedLock l (lock); return json; }
@@ -53,7 +54,7 @@ public:
 
 private:
     static BusesProperties makeBuses();
-    void apply (const std::vector<float>& numbers, bool withParams, bool version1 = false);
+    void apply (const std::vector<float>& numbers, bool withParams, int version = 3);
     void timerCallback() override { if (! windowOpen) takeHits(); } // so hits played with the window closed are not lost
     std::vector<float> collect() const;
 

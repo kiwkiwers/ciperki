@@ -1,5 +1,5 @@
 cmake_minimum_required (VERSION 3.22)
-project (ciperki VERSION 0.2.1 LANGUAGES C CXX)
+project (ciperki VERSION 0.3.0 LANGUAGES C CXX)
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 # no Visual C++ redistributable needed on the machine that runs the plugin
@@ -55,4 +55,11 @@ if (CIPERKI_SPEED)
     else ()
         target_compile_options (ciperki_speed PRIVATE -ffast-math)
     endif ()
+endif ()
+
+if (CIPERKI_TESTS)
+    add_executable (ciperki_state plugin/tests/state.cpp)
+    target_include_directories (ciperki_state PRIVATE $<TARGET_PROPERTY:ciperki,INCLUDE_DIRECTORIES>)
+    target_compile_definitions (ciperki_state PRIVATE $<TARGET_PROPERTY:ciperki,COMPILE_DEFINITIONS>)
+    target_link_libraries (ciperki_state PRIVATE ciperki)
 endif ()

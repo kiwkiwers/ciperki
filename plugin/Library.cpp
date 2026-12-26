@@ -44,6 +44,6 @@ var Library::answer (const String& q, const juce::Array<var>& a)
 bool Library::startKit (String& json, std::vector<float>& f)
 {
     const auto j = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("ciperki/start.json"), b = j.getSiblingFile ("start.bin"); if (! j.existsAsFile() || ! b.existsAsFile()) return false;
-    juce::MemoryBlock m; const size_t least = (size_t) (cip::kPads * cip::kPadFlat + cip::kGlobFlat + cip::kParams + 2) * sizeof (float); if (! b.loadFileAsData (m) || m.getSize() < least || m.getSize() > 200000) return false;
+    juce::MemoryBlock m; const size_t least = (size_t) (cip::kPads * cip::kPadFlat2 + cip::kGlobFlat + cip::kParams2 + 2) * sizeof (float) /* a kit chosen in 0.2 still counts */; if (! b.loadFileAsData (m) || m.getSize() < least || m.getSize() > 200000) return false;
     f.resize (m.getSize() / sizeof (float)); std::memcpy (f.data(), m.getData(), f.size() * sizeof (float)); for (float v : f) if (! (std::abs (v) < 1.0e6f)) return false; json = j.loadFileAsString(); return json.isNotEmpty();
 }

@@ -77,7 +77,7 @@ void CiperkiEditor::fromUi (const var& v)
 
 var CiperkiEditor::pack (const cip::HitInfo& h)
 {
-    juce::Array<var> f; f.ensureStorageAllocated (79); for (float x : { (float) h.pad, h.vel, h.x, h.y, h.dur, h.fromX, h.fromY, h.n }) f.add (x); const auto* q = reinterpret_cast<const float*> (&h.s); for (int i = 0; i < cip::kSnd; ++i) f.add (q[i]); f.add (h.semis); f.add (h.flt); f.add (h.res); return f;
+    juce::Array<var> f; f.ensureStorageAllocated (100); for (float x : { (float) h.pad, h.vel, h.x, h.y, h.dur, h.fromX, h.fromY, h.n }) f.add (x); const auto* q = reinterpret_cast<const float*> (&h.s); for (int i = 0; i < cip::kSnd; ++i) f.add (q[i]); f.add (h.semis); f.add (h.flt); f.add (h.res); for (float x : h.fx) f.add (x); return f;
 }
 
 // A hit as WAV or a groove as MIDI. Files stay in Documents/ciperki, because Live keeps pointing at the file it was given.

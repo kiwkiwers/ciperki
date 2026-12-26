@@ -63,7 +63,7 @@ const POS=[[.5,.5],[0,0],[1,0],[0,1],[1,1]];                    // original, the
 function weights(x,y){let t=0;const w=POS.map(([a,b])=>{const v=((x-a)**2+(y-b)**2+2e-4)**-1.35;t+=v;return v});return w.map(v=>v/t)}
 const TW=['click','smack','boom','body','air','tail','bp','bl','p','at','al','ct','bd','mb','w','tc','bc'];
 function soundAt(pad,x,y,anch){const s=mixS(anch||anchors(pad),weights(clamp(x),clamp(y)));for(const k of TW)if(pad.tw[k])s[k]=clamp(s[k]+pad.tw[k]);
- if(pad.tw.w&&pad.gen>2)s.hb=clamp(s.hb+pad.tw.w);if(pad.tw.at)s.b=unitB(shiftBands(s.b,pad.tw.at*4.6));if(pad.tw.mat){const raw=s.mat+pad.tw.mat;s.mat=clamp(raw);if(raw>1&&pad.gen>2)s.sh=clamp(s.sh+(raw-1)*2.5);const g=modesOf(s),d=Math.min(1,Math.abs(pad.tw.mat)*1.7);for(let i=0;i<36;i++)s.m[i]=lerp(s.m[i],g[i],d)}return tuned(s)}
+ if(pad.tw.w&&pad.gen>2)s.hb=clamp(s.hb+pad.tw.w);if(pad.tw.at)s.b=unitB(shiftBands(s.b,pad.tw.at*4.6));if(pad.tw.mat){const raw=s.mat+(pad.gen>2?s.sh/2.5:0)+pad.tw.mat;s.mat=clamp(raw);if(pad.gen>2&&(s.sh>0||raw>1))s.sh=clamp((raw-1)*2.5);const g=modesOf(s),d=Math.min(1,Math.abs(pad.tw.mat)*1.7);for(let i=0;i<36;i++)s.m[i]=lerp(s.m[i],g[i],d)}return tuned(s)}
 /* tuning: pulls body and boom to the nearest note of the kit's key */
 const NOTES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],SCALES=[['minor',[0,2,3,5,7,8,10]],['major',[0,2,4,5,7,9,11]],['pentatonic',[0,3,5,7,10]]];
 const midi=f=>69+12*Math.log2(f/440),noteName=f=>{const m=Math.round(midi(f));return NOTES[(m%12+12)%12]+(Math.floor(m/12)-1)};
@@ -76,6 +76,8 @@ function posAt(pad,t,n){const q=pad.path;if(!q||!q.on||q.pts.length<2)return pad
 function partsAt(s,t){const al=TA(s.al);let ae=Math.exp(-t/al),bd=0,bn=0;if(s.mb>.05)ae=lerp(ae,t<.034?Math.exp(-(t%.0115)/.0032):Math.exp(-(t-.034)/al),s.mb);
  const T=TT(s.tail);for(let i=0;i<12;i++){const a=s.m[i*3+1];bn+=a;bd+=a*Math.exp(-t/(T*s.m[i*3+2]))}
  return{boom:.95*s.boom**1.2*Math.exp(-t/TB(s.bl)),body:.8*s.body**1.4*bd/(bn||1),air:.62*s.air**1.3*ae,smack:.8*s.smack**1.2*Math.exp(-t/.026),click:.8*s.click**1.2*Math.exp(-t/.0045)}}
+
+const shapeGain=(p,s,t)=>{const at=p.att||0,su=p.sus||0;if(!at&&!su)return 1;const dom=Math.max(s.body>.1?TT(s.tail)*s.body:0,s.air>.1?TA(s.al)*s.air:0,s.boom>.1?TB(s.bl)*s.boom*.6:0),len=clamp(dom*.2,.005,.03),x=t/len;return 2**((at*(at>0?11:20)*Math.exp(-x*x*.7)+su*(su>0?14:26)*(1-Math.exp(-t/(.03+len*2)))-3*Math.max(0,at)-5*Math.max(0,su))/6.0206)};
 
 /* ───────── ingredients: which texture and body suit a drum when it leans organic, electronic or experimental ───────── */
 const ING=[['breath','hiss','digital','drum','fm','loop'],['breath','hiss','bubbles','drum','fm','loop'],['wires','hiss','glass','drum','fm','loop'],['foil','hiss','digital','drum','fm','loop'],
@@ -92,7 +94,7 @@ function dress(p){const g=ingredients(kindOf(p),p.ch),k={...(p.pick?.tx?{}:{tx:g
 /* a drum from an earlier version starts to use what is new the moment its ingredients are touched */
 function renew(p){if(p.gen>2)return;p.gen=3;[p.c,...p.v].forEach(s=>{if(!s.tc)s.tc=TCH[s.tx|0];if(!s.hb)s.hb=.25;if(!s.sl)s.sl=.55;if(!s.bc)s.bc=.35})}
 /* chosen by hand: the whole map gets it, and the balance bar leaves it alone */
-function pick(p,what,k){renew(p);(p.pick??={})[what]=true;[p.c,...p.v].forEach(s=>dressSound(s,what==='tx'?{tx:k,tb:0,tc:TCH[k]}:{bk:k,bb:0}));if(what==='bk'&&p.c.body<.3)[p.c,...p.v].forEach(s=>s.body=Math.max(s.body,.55));if(what==='tx'&&p.c.air<.2)[p.c,...p.v].forEach(s=>s.air=Math.max(s.air,.45))}
+function choose(p,what,k){renew(p);(p.pick??={})[what]=true;[p.c,...p.v].forEach(s=>dressSound(s,what==='tx'?{tx:k,tb:0,tc:TCH[k]}:{bk:k,bb:0}));if(what==='bk'&&p.c.body<.3)[p.c,...p.v].forEach(s=>s.body=Math.max(s.body,.55));if(what==='tx'&&p.c.air<.2)[p.c,...p.v].forEach(s=>s.air=Math.max(s.air,.45))}
 
 /* ───────── variations: guided mutation, scored so weak ones never reach you ───────── */
 const SPREAD={p:.3,boom:.6,bp:.3,bl:.5,bd:.6,body:.7,mat:1,tail:.65,click:.9,ct:.9,smack:.8,air:.8,at:.45,al:.6,mb:.3,w:.6};
@@ -254,4 +256,4 @@ function flatGlob(S){const o=[S.key,S.scale,S.dpad,S.rep?1:0,S.keys,S.bpm,S.bend
 const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);for(const p of S.pads)o.push(p.flt||0,p.res||0,p.echo||0);o.push(S.spring||0);for(const p of S.pads)o.push(...FYK.map(k=>p[k]||0));return o};
 /* S.own is a groove read from a recording: {n,bpm,len,ev:[[beat,pad,velocity]]}, used when S.groove is -1 */
 function flatSeq(S){if(S.groove<0&&S.own)return{len:S.own.len,ev:S.own.ev.slice(0,512).sort((a,b)=>a[0]-b[0])};const g=GROOVES[Math.max(0,S.groove)],per=g.per||4,o=[];let len=0;for(const k in g.t){const t=g.t[k];len=Math.max(len,t.length/per);[...t].forEach((c,j)=>{if(c==='.')return;const odd=j%2&&per===4?(g.swing||0)/4:0;o.push([Math.max(0,j/per+odd+(g.push?.[k]||0)),+k,+c/10])})}o.sort((a,b)=>a[0]-b[0]);return{len,ev:o}}
-if(typeof module!=='undefined')module.exports={freshState,EX,TEX,BOD,TX,BK,FYK,ING,ingredients,dress,pick,renew,rollFx,mixS,upPad,impModes,makeKit,recipe,soundAt,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS};
+if(typeof module!=='undefined')module.exports={freshState,EX,TEX,BOD,TX,BK,FYK,ING,ingredients,dress,choose,renew,rollFx,mixS,upPad,impModes,makeKit,recipe,soundAt,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS};
