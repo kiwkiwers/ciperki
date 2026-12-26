@@ -92,7 +92,9 @@ function rollPad(pad,wild,r=Math.random){
   pad.v[i]=best;kept.push(best)}
  renamePad(pad)}
 const renamePad=pad=>{const used=[];pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])used.push(pad.n[i])});pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])return;pad.n[i]=nameIt(s,pad.c,used);used.push(pad.n[i])})};
-const newPad=(name,c,ch)=>({name,c,v:[],n:['','','',''],lock:[false,false,false,false],own:[0,0,0,0],pos:[.5,.5],sc:.05,path:{on:false,by:2,pts:[]},tw:{},ch,mods:[],mute:false,solo:false,choke:0,out:0,lvl:.8,pan:.5});
+/* what one note does: gate cuts the drum when the note ends, rolls is 0 (off), -1 (while held) or how many */
+const NOTE0={gate:false,rolls:0,rate:3,acc:0,pit:0,lev:0,back:0,len:0};
+const newPad=(name,c,ch)=>({name,c,v:[],n:['','','',''],lock:[false,false,false,false],own:[0,0,0,0],pos:[.5,.5],sc:.05,path:{on:false,by:2,pts:[]},tw:{},ch,mods:[],mute:false,solo:false,choke:0,out:0,lvl:.8,pan:.5,flt:0,res:0,echo:0,echoT:4,note:{...NOTE0},keep:false,kind:-1});
 
 
 /* ───────── kits ───────── */
@@ -114,21 +116,25 @@ function makeKit(i){
   s.m=genModes(s.mat);s.b=genBands(s.at);
   const ch=K.ch.map(v=>Math.max(.01,v+(r()-.5)*.24)),t=ch[0]+ch[1]+ch[2],p=newPad(R[0],s,ch.map(v=>v/t));
   p.pan=[.5,.5,.5,.52,.6,.62,.36,.42,.36,.62,.66,.33,.68,.4,.5,.3][j];p.lvl=[.92,.9,.85,.78,.6,.58,.5,.65,.8,.78,.72,.62,.55,.6,.65,.52][j];
-  if(j===4||j===5)p.choke=1;
+  if(j===4||j===5)p.choke=1;p.kind=j;
   rollPad(p,K.wild,r);return p});
  pads[2].pos=[.62,.4];pads[2].sc=.09;pads[4].sc=.1;
  pads[2].mods=[{s:4,d:'tail',a:.4}];pads[4].mods=[{s:4,d:'tail',a:.35},{s:3,d:'air',a:.25}];pads[0].mods=[{s:6,d:'smack',a:.25}];pads[14].mods=[{s:0,d:'p',a:.3}];
+ pads.forEach(p=>p.mods.push({s:7,d:'x',a:.6}));                 // press harder after the hit and it slides toward its longer side
+ if(K.sx===4){pads[7].echo=.3;pads[7].echoT=5}if(K.sx===5){pads[15].echo=.24;pads[15].echoT=4}if(K.sx===3){pads[15].note.back=2;pads[15].note.len=2;pads[14].echo=.35;pads[14].echoT=3}
  return pads}
-const freshState=k=>{const K=KITS[k];return{v:2,kit:k,pads:makeKit(k),bpm:K.bpm||112,groove:K.g,air:K.air??.28,fin:K.fin??.45,dust:K.dust??0,duck:K.duck??0,dpad:0,rep:false,keys:-1,danger:.5,sel:2,key:-1,scale:0,src:[
+const SRC2=()=>[{k:'press',n:'Pressure',curve:.5},{k:'wheel',n:'Mod wheel',smooth:.15}];
+const freshState=k=>{const K=KITS[k];return{v:3,name:'',own:null,bend:2,kit:k,pads:makeKit(k),bpm:K.bpm||112,groove:K.g,air:K.air??.28,fin:K.fin??.45,dust:K.dust??0,duck:K.duck??0,dpad:0,rep:false,keys:-1,danger:.5,sel:2,key:-1,scale:0,src:[
  {k:'lfo',n:'LFO 1',shape:0,rate:3},{k:'lfo',n:'LFO 2',shape:4,rate:4},{k:'env',n:'Envelope',pts:[[0,0],[.12,1],[.45,.3],[1,0]],len:.5},{k:'drift',n:'Drift',speed:.35},
- {k:'steps',n:'Steps',v:[.1,.2,1,.1,.3,.2,.8,.35]},{k:'follow',n:'Follow',pad:0,rel:.4},{k:'touch',n:'Touch',by:0,curve:.5,max:.6}]}};
+ {k:'steps',n:'Steps',v:[.1,.2,1,.1,.3,.2,.8,.35]},{k:'follow',n:'Follow',pad:0,rel:.4},{k:'touch',n:'Touch',by:0,curve:.5,max:.6},...SRC2()]}};
 /* projects saved by earlier versions */
 const migrate=s=>{if(!s||s.pads?.length!==16||!s.src)return null;
  if(s.v===1){s.key??=-1;s.scale??=0;const o=s.src,all=s.pads.flatMap(p=>p.mods),steps=all.some(m=>m.s===4),count=all.some(m=>m.s===7),gap=all.filter(m=>m.s===6).length;
   s.pads.forEach(p=>{p.path??={on:false,by:2,pts:[]};p.mods=p.mods.filter(m=>!(m.s===8&&m.d==='click')).map(m=>({...m,s:m.s===7?4:m.s===8?6:m.s}))});
   if(count&&!steps&&o[7]?.every)o[4].v=Array.from({length:o[7].every},(_,i)=>i===o[7].every-1?1:.05);
   s.src=[...o.slice(0,6),{k:'touch',n:'Touch',by:gap?1:0,curve:.5,max:o[6]?.max??.6}];s.dust=0;s.duck=0;s.dpad=0;s.rep=false;s.keys=-1;s.v=2}
- if(s.v!==2||s.src.length!==7)return null;s.pads.forEach(p=>[p.c,...p.v].forEach(q=>q.b??=genBands(q.at)));return s};
+ if(s.v===2){if(s.src.length!==7)return null;s.pads.forEach(p=>[p.c,...p.v].forEach(q=>q.b??=genBands(q.at)));s.src.push(...SRC2());s.bend=2;s.own=null;s.name='';s.pads.forEach((p,i)=>{p.flt=p.res=p.echo=0;p.echoT=4;p.note={...NOTE0};p.keep=false;p.kind=i});s.v=3}
+ return s.v===3&&s.src.length===9?s:null};
 
 /* ───────── modulators ───────── */
 const RATES=[['4 bars',16],['2 bars',8],['1 bar',4],['1/2',2],['1/4',1],['1/8',.5],['1/16',.25]],SHAPES=['Sine','Triangle','Saw','Square','Random'];
@@ -155,13 +161,14 @@ const GROOVES=[
  {n:'Drunk swing',swing:.3,push:{2:.055,3:.07,4:-.02,6:.035,0:-.012,7:.05},t:{0:'9..5...7..9....6...9.5....9..7..',2:'....8.......8.3.....8..2....8...',3:'............5...............6..3',4:'6.4.6.446.4.6.4.6.4.6.446.4.644.',6:'.3.3.3.3.3.3.3.3.3.3.3.3.3.3.3.3',7:'..........4...3......4........5.',12:'......3..................4......'}},
  {n:'Breakneck',per:8,t:{0:'9.......5.9.....9..5....9.......9.......5.9...7.9.9.....9.9.9.9.',2:'....8.......8..3....8...8.6.4.3.....8.......8.......8...87654567',4:'6...4...6...4...6...4...6.4.6...6...4...6...4...6.6.4...6.......',5:'......................5...............................5.........',8:'..............7..............5................7.................',11:'...4......4.........4....4.........4......4.........4...........',14:'..............................6...............................5.'}}];
 /* ───────── handing everything to the engine as plain numbers. The order must match engine/Engine.h ───────── */
-const KIND={click:0,smack:1,air:2,body:3,tail:4,boom:5,p:6,x:7,y:8},PTW=['click','smack','air','body','tail','boom','p'],FTW=['bp','bl','at','al','ct','bd','mat','mb','w'];
+const KIND={click:0,smack:1,air:2,body:3,tail:4,boom:5,p:6,x:7,y:8,flt:9,res:10,echo:11},PTW=['click','smack','air','body','tail','boom','p'],FTW=['bp','bl','at','al','ct','bd','mat','mb','w'];
 const flatSound=(s,o=[])=>{for(const k of KEYS)o.push(s[k]);for(const v of s.m)o.push(v);for(const v of s.b)o.push(v);return o};
 function flatPad(p,pads){const o=[];[p.c,...p.v].forEach(s=>flatSound(s,o));o.push(p.sc);FTW.forEach(k=>o.push(p.tw[k]||0));o.push(...p.ch,p.path.on?1:0,p.path.by,p.path.pts.length);for(let i=0;i<48;i++){const q=p.path.pts[i]||[.5,.5];o.push(q[0],q[1])}
- o.push(Math.min(12,p.mods.length));for(let i=0;i<12;i++){const m=p.mods[i];m?o.push(m.s,KIND[m.d],m.a):o.push(0,0,0)}o.push(p.choke,p.out,p.mute||pads&&pads.some(q=>q.solo)&&!p.solo?0:1);return o}
-const flatOne=(s,ch)=>flatPad({c:s,v:[s,s,s,s],sc:0,tw:{},ch,path:{on:false,by:0,pts:[]},mods:[],choke:0,out:0});
-function flatGlob(S){const o=[S.key,S.scale,S.dpad,S.rep?1:0,S.keys,S.bpm,0,0],pad24=a=>{while(a.length<24)a.push(0);o.push(...a)};const[a,b,e,d,s,f,t]=S.src;pad24([a.shape,RATES[a.rate][1]]);pad24([b.shape,RATES[b.rate][1]]);pad24([e.len,Math.min(8,e.pts.length),...e.pts.slice(0,8).flat()]);pad24([d.speed]);pad24([s.v.length,...s.v.slice(0,16)]);pad24([f.pad,f.rel]);pad24([t.by,t.curve,t.max]);return o}
-/* the values a DAW can automate: 11 per drum, then 4 for the kit */
-const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);return o};
-function flatSeq(i){const g=GROOVES[i],per=g.per||4,o=[];let len=0;for(const k in g.t){const t=g.t[k];len=Math.max(len,t.length/per);[...t].forEach((c,j)=>{if(c==='.')return;const odd=j%2&&per===4?(g.swing||0)/4:0;o.push([Math.max(0,j/per+odd+(g.push?.[k]||0)),+k,+c/10])})}o.sort((a,b)=>a[0]-b[0]);return{len,ev:o}}
+ o.push(Math.min(12,p.mods.length));for(let i=0;i<12;i++){const m=p.mods[i];m?o.push(m.s,KIND[m.d],m.a):o.push(0,0,0)}o.push(p.choke,p.out,p.mute||pads&&pads.some(q=>q.solo)&&!p.solo?0:1);const n=p.note||NOTE0;o.push(n.gate?1:0,n.rolls,n.rate,n.acc,n.pit,n.lev,n.back,n.len,p.echoT??4,p.aflt||0,p.ares||0,0,0,0,0,0);return o}
+const flatOne=(s,ch,flt=0,res=0)=>flatPad({aflt:flt,ares:res,c:s,v:[s,s,s,s],sc:0,tw:{},ch,path:{on:false,by:0,pts:[]},mods:[],choke:0,out:0});
+function flatGlob(S){const o=[S.key,S.scale,S.dpad,S.rep?1:0,S.keys,S.bpm,S.bend||2,0],pad24=a=>{while(a.length<24)a.push(0);o.push(...a)};const[a,b,e,d,s,f,t,q,w]=S.src;pad24([a.shape,RATES[a.rate][1]]);pad24([b.shape,RATES[b.rate][1]]);pad24([e.len,Math.min(8,e.pts.length),...e.pts.slice(0,8).flat()]);pad24([d.speed]);pad24([s.v.length,...s.v.slice(0,16)]);pad24([f.pad,f.rel]);pad24([t.by,t.curve,t.max]);pad24([q.curve]);pad24([w.smooth]);return o}
+/* the values a DAW can automate: 11 per drum, then 4 for the kit, then filter, resonance and echo per drum */
+const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);for(const p of S.pads)o.push(p.flt||0,p.res||0,p.echo||0);return o};
+/* S.own is a groove read from a recording: {n,bpm,len,ev:[[beat,pad,velocity]]}, used when S.groove is -1 */
+function flatSeq(S){if(S.groove<0&&S.own)return{len:S.own.len,ev:S.own.ev.slice(0,512).sort((a,b)=>a[0]-b[0])};const g=GROOVES[Math.max(0,S.groove)],per=g.per||4,o=[];let len=0;for(const k in g.t){const t=g.t[k];len=Math.max(len,t.length/per);[...t].forEach((c,j)=>{if(c==='.')return;const odd=j%2&&per===4?(g.swing||0)/4:0;o.push([Math.max(0,j/per+odd+(g.push?.[k]||0)),+k,+c/10])})}o.sort((a,b)=>a[0]-b[0]);return{len,ev:o}}
 if(typeof module!=='undefined')module.exports={freshState,flatPad,flatGlob,flatParams,flatSeq,flatOne,flatSound,migrate,KITS,GROOVES,ROLES,roleSound,KEYS,genModes,genBands,PARTS};
