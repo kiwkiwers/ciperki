@@ -135,7 +135,7 @@ private:
         for (int j = 0; j < n; ++j) { const float E = std::min (1.f, env[j] * inv); float x = 0; while (q.i < q.n && q.at[q.i] <= q.t) { x += q.amp[q.i]; q.p = q.pan[q.i++]; }
             if (! q.let && E < .34f && heavy > .05f) { q.let = true; x += .62f * heavy * (1 - seek); q.p = -q.p; } // it lets go
             if (seek > .01f && E > .06f && --q.left <= 0) { if (q.group <= 0) { q.group = 1 + (int) (rng.uni() * rng.uni() * 13); q.left = (.025f + .1f * rng.uni()) * sr; q.p = rng.bi() * .6f; } else { --q.group; q.left = sr / motor; x += seek * (.55f + .45f * rng.uni()) * std::sqrt (std::max (.05f, E)); } } ++q.t;
-            x *= top; const float y = q.a.run (x * 7, g1, k1, d1) + x * edge + (q.b.run (x * 9, g2, k2, d2) * .8f + q.d.run (x * 8, g3, k3, d3) * .5f) * heavy; mid[j] = y * 1.15f; side[j] = y * q.p * .7f; }
+            x *= top; const float y = q.a.run (x * 7, g1, k1, d1) + x * edge + (q.b.run (x * 9, g2, k2, d2) * .8f + q.d.run (x * 8, g3, k3, d3) * .5f) * heavy; mid[j] = y * .84f; side[j] = y * q.p * .5f; }
     }
     static constexpr float kWires = .5f;
 };

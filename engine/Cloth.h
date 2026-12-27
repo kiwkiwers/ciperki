@@ -44,7 +44,7 @@ struct Static {
     // air, side: the noise, replaced here. x: how far apart it has come, 0 to 1. hz: its colour. own: how loud a click of its own may be
     void run (float* air, float* side, float x, float hz, float own, int n, float sr) {
         const float in = sstep (.06f, .5f, x), rate = 9000 * std::exp2 (-7.7f * std::pow (x, .8f)), f = 2 * std::sin (3.1415927f * std::min (hz, sr * .16f) / sr), damp = mixf (.9f, .2f, sstep (.3f, 1.f, x)), unit = std::sqrt (2 * damp / f), // a click of 1 carries the energy of one sample of 1
-            g = std::min (4.2f / (unit * f), .5f * std::sqrt (std::max (1.f, sr / rate))) * unit, mine = own * sstep (.45f, 1.f, x) * .9f / (unit * f) * unit, dc = std::exp (-1 / (.0025f * sr));
+            g = std::min (3.1f / (unit * f), .5f * std::sqrt (std::max (1.f, sr / rate))) * unit, mine = own * sstep (.45f, 1.f, x) * .9f / (unit * f) * unit, dc = std::exp (-1 / (.0025f * sr));
         for (int j = 0; j < n; ++j) { float k = 0; e = std::max (std::abs (air[j]), e * dc);
             if (wait) { top = std::max (top, e); if (++wait > (int) (.045f * sr) || (e < top * .8f && top > 1e-5f && wait > (int) (.0008f * sr))) { wait = 0; next = 0; e = top; } } // the first one falls where the noise is loudest
             else if (--next <= 0) { k = e * g * (.75f + .5f * rng.uni()) * (rng.uni() < .5f ? -1.f : 1.f); next = std::max (1.f, -std::log (rng.uni() + 1e-6f) * sr / rate); pan = rng.bi(); }

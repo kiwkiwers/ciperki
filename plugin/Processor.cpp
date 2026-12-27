@@ -61,6 +61,12 @@ CiperkiProcessor::CiperkiProcessor() : AudioProcessor (makeBuses())
         addParameterGroup (std::move (group));
     }
 
+    // added in 0.6, after everything else: one bar per drum that makes it simpler or more complicated
+    const auto simple = juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { const int n = juce::roundToInt (std::abs (v) * 100); return n == 0 ? String ("As it is") : (v < 0 ? "Simplify " : "Complicate ") + String (n) + "%"; }).withValueFromStringFunction ([] (const String& t) { const float n = t.retainCharacters ("0123456789.").getFloatValue() / 100; return juce::jlimit (-1.0f, 1.0f, t.containsIgnoreCase ("simpl") || t.containsChar ('-') ? -n : n); });
+    { auto group = std::make_unique<juce::AudioProcessorParameterGroup> ("simplify", "Simplify and complicate", " ");
+      for (int d = 0; d < cip::kPads; ++d) { auto p = std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "d" + String (d + 1) + "_simplify", 6 }, "Drum " + String (d + 1) + " Simplify", juce::NormalisableRange<float> (-1, 1), 0.0f, simple); params[(size_t) (cip::SM0 + d)] = p.get(); group->addChild (std::move (p)); }
+      addParameterGroup (std::move (group)); }
+
     // start with a playable kit, even if the window is never opened: the user's own if they chose one
     std::vector<float> f; if (! Library::startKit (json, f)) { json = String::fromUTF8 (data::default_json, data::default_jsonSize); f.resize ((size_t) data::default_binSize / sizeof (float)); std::memcpy (f.data(), data::default_bin, f.size() * sizeof (float)); }
     apply (f, true, layoutOf (f)); startTimerHz (8);
@@ -79,26 +85,26 @@ void CiperkiProcessor::setJson (const String& s) { { const juce::ScopedLock l (l
 
 // Which version wrote these numbers? Since version 4 the patterns at the end start with a mark. Before that a groove stood there, which says how long the whole thing should be
 static constexpr float kPatMark = -4.0f;
-struct Layout { int pad, glob, par; }; static constexpr Layout kLayouts[5] = { { cip::kPadFlat1, cip::kGlobFlat1, cip::kParams1 }, { cip::kPadFlat2, cip::kGlobFlat, cip::kParams2 }, { cip::kPadFlat3, cip::kGlobFlat, cip::kParams4 }, { cip::kPadFlat4, cip::kGlobFlat, cip::kParams4 }, { cip::kPadFlat, cip::kGlobFlat, cip::kParams } };
+struct Layout { int pad, glob, par; }; static constexpr Layout kLayouts[6] = { { cip::kPadFlat1, cip::kGlobFlat1, cip::kParams1 }, { cip::kPadFlat2, cip::kGlobFlat, cip::kParams2 }, { cip::kPadFlat3, cip::kGlobFlat, cip::kParams4 }, { cip::kPadFlat4, cip::kGlobFlat, cip::kParams4 }, { cip::kPadFlat5, cip::kGlobFlat, cip::kParams5 }, { cip::kPadFlat, cip::kGlobFlat, cip::kParams } };
 int CiperkiProcessor::layoutOf (const std::vector<float>& f)
 {
-    const auto end = [] (int v) { const auto& l = kLayouts[v - 1]; return (size_t) (cip::kPads * l.pad + l.glob + l.par); }; for (int v = 5; v > 3; --v) if (f.size() > end (v) && f[end (v)] == kPatMark) return v;
+    const auto end = [] (int v) { const auto& l = kLayouts[v - 1]; return (size_t) (cip::kPads * l.pad + l.glob + l.par); }; for (int v = 6; v > 3; --v) if (f.size() > end (v) && f[end (v)] == kPatMark) return v;
     for (int v = 3; v > 0; --v) if (const auto at = end (v); f.size() >= at + 2 && f.size() == at + 2 + 3 * (size_t) juce::jlimit (0, 4096, (int) f[at])) return v;
     return 5;
 }
 void CiperkiProcessor::apply (const std::vector<float>& f, bool withParams, int version)
 {
-    const auto& l = kLayouts[juce::jlimit (1, 5, version) - 1]; std::vector<std::vector<float>> drums;
+    const auto& l = kLayouts[juce::jlimit (1, 6, version) - 1]; std::vector<std::vector<float>> drums;
     size_t at = 0; const auto take = [&] (size_t n) { std::vector<float> v; if (at + n <= f.size()) v.assign (f.begin() + (long) at, f.begin() + (long) (at + n)); at += n; return v; };
     for (int i = 0; i < cip::kPads; ++i) { auto p = cip::upgradePad (take ((size_t) l.pad)); setPad (i, p); drums.push_back (std::move (p)); }
-    auto g = take ((size_t) l.glob); if (! g.empty()) g.resize ((size_t) cip::kGlobFlat, 0.0f); setGlobals (g); auto pv = take ((size_t) l.par); if (version < 5 && ! pv.empty()) pv = cip::upgradeParams (pv, drums); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
+    auto g = take ((size_t) l.glob); if (! g.empty()) g.resize ((size_t) cip::kGlobFlat, 0.0f); setGlobals (g); auto pv = take ((size_t) l.par); if (version < 6 && ! pv.empty()) pv = cip::upgradeParams (pv, drums); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
     std::vector<float> pat; if (version >= 4 && at < f.size() && f[at] == kPatMark) pat.assign (f.begin() + (long) at + 1, f.end()); setPatterns (pat); // the groove of an older project becomes a pattern when its window opens
 }
 std::vector<float> CiperkiProcessor::collect() const
 {
     std::vector<float> f; for (auto& p : pads) f.insert (f.end(), p.begin(), p.end()); f.insert (f.end(), globals.begin(), globals.end()); for (auto* p : params) f.push_back (p->get()); f.push_back (kPatMark); f.insert (f.end(), patterns.begin(), patterns.end()); return f;
 }
-static constexpr int kMagic1 = 0x43495031, kMagic = 0x43495035; // "CIP1" to "CIP5", one per layout
+static constexpr int kMagic1 = 0x43495031, kMagic = 0x43495036; // "CIP1" to "CIP6", one per layout
 void CiperkiProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     const juce::ScopedLock l (lock); juce::MemoryOutputStream o (dest, false); o.writeInt (kMagic); o.writeFloat (windowScale); o.writeString (json); const auto f = collect(); o.writeInt ((int) f.size()); for (float v : f) o.writeFloat (v);
