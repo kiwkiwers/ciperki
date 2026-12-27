@@ -5,7 +5,7 @@ exports.load=async()=>{const src=fs.readFileSync(path.join(__dirname,'../../ui/e
  const F=(p,n)=>new Float32Array(e.memory.buffer,p,n),put=a=>F(e.ck_in(),a.length).set(a);
  const api={e,F,put,init(sr=48000){e.ck_init(sr);api.sr=sr},pad(i,f){put(f);e.ck_pad(i)},state(s){s.pads.forEach((p,i)=>api.pad(i,model.flatPad(p,s.pads)));put(model.flatGlob(s));e.ck_glob();put(model.flatParams(s));e.ck_params(441);if(s.seq)api.pats(s.seq)},pats(q){const f=model.flatPats(q);put(f);e.ck_pats(f.length)},keys(...k){let a=0,b=0;for(const i of k)i<24?a|=1<<i:b|=1<<i-24;e.ck_keys(a,b)},
   run(sec,opt={}){const n=Math.round(sec*api.sr),L=new Float32Array(n),R=new Float32Array(n),B=opt.block||256;let ppq=opt.ppq||0;for(let i=0;i<n;i+=B){const m=Math.min(B,n-i);opt.at?.(i/api.sr,m);e.ck_process(m,opt.playing?1:0,ppq,opt.bpm||120);ppq+=m/api.sr*(opt.bpm||120)/60;L.set(F(e.ck_left(),m),i);R.set(F(e.ck_right(),m),i)}return[L,R]},
-  hits(){const o=[];while(e.ck_pop())o.push(Array.from(F(e.ck_info(),104)));return o},
+  hits(){const o=[];while(e.ck_pop())o.push(Array.from(F(e.ck_info(),150)));return o},
   one(s,ch,vel=.9,sec=2,sr=48000,fx,flt=0,res=0){put(model.flatOne(s,ch,flt,res,fx));const n=Math.round(sec*sr),p=e.ck_render(sr,n,vel);return F(p,n).slice()}};return api};
 // ───────── measurements ─────────
 exports.stats=(x,sr)=>{let pk=0,bad=0,sum=0,best=0,W=Math.floor(sr*.04),env=[];for(let i=0;i<x.length;i++){const v=x[i];if(!Number.isFinite(v))bad++;pk=Math.max(pk,Math.abs(v));sum+=v*v;if(i>=W)sum-=x[i-W]**2;best=Math.max(best,sum);if(i%64===0)env.push(sum)}

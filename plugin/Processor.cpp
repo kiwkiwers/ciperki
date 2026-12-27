@@ -117,7 +117,7 @@ void CiperkiProcessor::getStateInformation (juce::MemoryBlock& dest)
 }
 void CiperkiProcessor::setStateInformation (const void* d, int size)
 {
-    juce::MemoryInputStream in (d, (size_t) size, false); const int magic = in.readInt(); if (magic < kMagic1 || magic > kMagic) return; windowScale = juce::jlimit (0.5f, 2.5f, in.readFloat()); if (magic == kMagic) panelOpen = in.readInt() == 1; const auto s = in.readString(); const int n = in.readInt(); if (n < 0 || n > 60000 || in.getNumBytesRemaining() < (juce::int64) n * 4) return;
+    juce::MemoryInputStream in (d, (size_t) size, false); const int magic = in.readInt(); if (magic < kMagic1 || magic > kMagic) return; windowScale = juce::jlimit (0.5f, 2.5f, in.readFloat()); if (magic == kMagic) { const bool open = in.readInt() == 1; if (! windowOpen) panelOpen = open; /* a window that is open stays as it is */ } const auto s = in.readString(); const int n = in.readInt(); if (n < 0 || n > 60000 || in.getNumBytesRemaining() < (juce::int64) n * 4) return;
     std::vector<float> f ((size_t) n); for (auto& v : f) { v = in.readFloat(); if (! std::isfinite (v)) v = 0; } { const juce::ScopedLock l (lock); json = s; } apply (f, true, magic - kMagic1 + 1); ++stateVersion;
 }
 

@@ -109,7 +109,7 @@ template <class T> struct Handover {
     const T& get() const { return buf[r]; }
 };
 
-struct HitInfo { int pad = 0; float vel = 0, x = 0, y = 0, dur = 0, fromX = -1, fromY = -1, n = 0, semis = 0, flt = 0, res = 0, fx[kFy] {}; Sound s {}; float cl[kCloth] {}, skip = 0; };
+struct HitInfo { int pad = 0; float vel = 0, x = 0, y = 0, dur = 0, fromX = -1, fromY = -1, n = 0, semis = 0, flt = 0, res = 0, fx[kFy] {}; Sound s {}; float cl[kCloth] {}, skip = 0, moved = 0, deep[kDeep] {}; }; // deep: the deep settings as they were for this hit, if anything moves them
 struct Snip { int n = 0; float rate = 48000; float d[kSnip] {}; }; // a piece of a recording, to hear what was found in it
 struct Transport { bool playing = false; double ppq = 0, bpm = 0; };
 
@@ -416,7 +416,7 @@ private:
     void pend (Voice& v, float sec, float amp, int kind) { if (v.np < 12) v.pend[v.np++] = { std::max (0, (int) (sec * sr)), amp, kind }; }
     float foldAmt (const Voice& v) const { const float a = clamp01 (pad[v.pi].get().ch[2] * .8f + v.cur.k[W] * .7f); return v.cl[C_TONE] < 0 ? a * (1 + .95f * v.cl[C_TONE]) : a; }
     void report (Voice& v, int i, float vel, const PadState& p, float bx, float by_) {
-        const int w = hw.load(), nx = (w + 1) % kHq; if (nx == hr.load (std::memory_order_acquire)) return; HitInfo& h = hq[w]; h.pad = v.pi == kPads ? -1 : i; h.vel = vel; h.x = lastX; h.y = lastY; h.n = v.cn; h.semis = v.pi < kPads && &v >= voice + kKeyVoice ? v.semis + 1000 : 0; h.flt = v.flt; h.res = v.res; std::memcpy (h.fx, v.fa, sizeof h.fx); h.fromX = p.pathOn ? bx : -1; h.fromY = by_; h.s = v.clo ? v.raw : v.cur; std::memcpy (h.cl, v.cl, sizeof h.cl); h.skip = v.skip; if (v.clo) std::memcpy (h.fx + Y_RING, v.fraw, sizeof v.fraw); for (int k = 0; k < kModes * 3; ++k) { float t = 0; for (int a = 0; a < kAnch; ++a) t += v.w[a] * p.a[a].m[k]; h.s.m[k] = t; }
+        const int w = hw.load(), nx = (w + 1) % kHq; if (nx == hr.load (std::memory_order_acquire)) return; HitInfo& h = hq[w]; h.pad = v.pi == kPads ? -1 : i; h.vel = vel; h.x = lastX; h.y = lastY; h.n = v.cn; h.semis = v.pi < kPads && &v >= voice + kKeyVoice ? v.semis + 1000 : 0; h.flt = v.flt; h.res = v.res; std::memcpy (h.fx, v.fa, sizeof h.fx); h.fromX = p.pathOn ? bx : -1; h.fromY = by_; h.s = v.clo ? v.raw : v.cur; std::memcpy (h.cl, v.cl, sizeof h.cl); h.skip = v.skip; h.moved = v.dm; if (v.dm) std::memcpy (h.deep, v.dpm, sizeof h.deep); if (v.clo) std::memcpy (h.fx + Y_RING, v.fraw, sizeof v.fraw); for (int k = 0; k < kModes * 3; ++k) { float t = 0; for (int a = 0; a < kAnch; ++a) t += v.w[a] * p.a[a].m[k]; h.s.m[k] = t; }
         const auto& s = v.cur.k; h.dur = std::min (2.6f, std::max (.12f, std::max (s[BOOM] > .03f ? TB (s[BL]) * 4.5f : 0, std::max (s[BODY] > .03f ? TT (s[TAIL]) * 5 : 0, s[AIR] > .03f ? TA (s[AL]) * 5 : 0)))); hw.store (nx, std::memory_order_release);
     }
 

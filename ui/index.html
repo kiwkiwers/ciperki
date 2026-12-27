@@ -306,7 +306,7 @@ let HITS=[],SL=Array(64).fill(null),hd=0,picked=null,hov=null;
 Host.on.hit=r=>{const i=r.pad;if(i<0)return;LASTN=r.n;setTimeout(diced,40);if(i!==S.sel&&r.semis===null&&!drag&&!carry&&performance.now()-ownHit>400&&(PREF.follow===1||!PREF.follow&&!playing&&!Host.daw))select(i);const{dur,vel}=r;flash(i,dur,vel);const p=S.pads[i],T=performance.now(),rt=RT[i];rt.h={n:r.n,gap:now()-rt.last,vel};rt.n=r.n;rt.last=now();rt.vel=vel;rt.dur=dur;rt.s=r.s;if(r.from)rt.from=r.from;if(r.semis!==null)lightKey(r.semis+60,dur);
  if(i===S.sel){lit.push({x:r.X,y:r.Y,t:T,tau:Math.max(.24,dur*.3),vel});if(lit.length>8)lit.shift();shown={s:r.s,t:T,d:Math.min(dur,TM)};busy=D.fade=true}
  push({s:r.s,ch:p.ch.slice(),name:p.name,lvl:p.lvl,vel,flt:r.flt,res:r.res,fx:fxOf(p,r),t:T})};
-const fxOf=(p,r)=>({a:r.fx,ringP:p.ringP,drvK:p.drvK,crK:p.crK,fltK:p.fltK,gen:p.gen,deep:p.deep,cl:r.cl,byHand:p.byHand,skip:r.skip,skK:p.skK});
+const fxOf=(p,r)=>({a:r.fx,ringP:p.ringP,drvK:p.drvK,crK:p.crK,fltK:p.fltK,gen:p.gen,deep:r.deep||p.deep,cl:r.cl,byHand:p.byHand,skip:r.skip,skK:p.skK});
 /* hits from before this window was opened */
 Host.on.tape=l=>{l.forEach(r=>{if(r.pad<0)return;const p=S.pads[r.pad];push({s:r.s,ch:p.ch.slice(),name:p.name,lvl:p.lvl,vel:r.vel,flt:r.flt,res:r.res,fx:fxOf(p,r),t:-1e6})});D.tape=true};
 let ownHit=0;const PREF={follow:0,preview:0};
