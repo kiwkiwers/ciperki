@@ -17,9 +17,9 @@ Windows may warn that the file is from an unknown publisher, because it is not s
 - Notes C1 to D#2 (36 to 51) play drums 1 to 16, the same layout as a Live Drum Rack. While the song is stopped, playing a drum also shows it.
 - Notes from C3 up play **patterns**, one octave each. See Patterns below.
 - **Keys** plays the selected drum in notes instead. C3 is its own pitch.
-- **Pressure** (channel or per note) slides a drum toward its longer side. Pressure and the mod wheel are modulators in Motion, so they can move anything. Pitch bend range is in Kit.
+- **Pressure** (channel or per note) slides a drum toward its longer side. Pressure and the mod wheel are modulators, so they can move anything. See Motion below. Pitch bend range is in Kit.
 - **Notes** decides what one note does: stop with the note, rolls that speed up, climb or fade (or run for as long as you hold), and backwards hits.
-- Every drum has 25 automatable controls in Live: the two map directions, Simplify, the six parts, pitch, level, pan, width, attack, sustain, and every bar in Effects. Sympathy, Finish, Dust and Duck are automatable for the whole kit. The ones called "Shared room" only matter in projects made before version 0.5.
+- Every drum has 26 automatable controls in Live: the two map directions, Simplify, the six parts, pitch, level, pan, width, attack, sustain, and every bar in Effects. Sympathy, Finish, Dust and Duck are automatable for the whole kit, and so are your own four bars in Motion, as "Your bar 1" to "Your bar 4". The ones called "Shared room" only matter in projects made before version 0.5.
 - To mix drums on separate Live tracks, click **Give every drum its own output** in Mix, then add an audio track with "Audio From" set to ciperki and the matching output, such as "Out 1 Kick". You can also pick an output for one drum only. A drum on its own output keeps all its effects, with its echo, spring and space; Sympathy, Dust and Finish work on Main.
 - **Preview** (at the top) is hearing a drum because you changed it. Click it for silence while you turn bars, move on the map, roll or edit steps. Right-click it to hear the drum only once, when you let go. Pads, keys and Hear always sound.
 - **Variation: Same every time** (in Kit) makes every playback from the start of the song identical, so exports match what you heard.
@@ -51,17 +51,42 @@ The **Pattern** page has four patterns of 11 lanes. The Sound page shows the one
 
   Silk also holds back Ring, Drive, Crush and Squash, unless you set them yourself. The corners of the map stay apart however simple a drum gets.
 - **Texture** and **Body** have a word under their bar. Click it to choose what that part is made of.
-  - Texture: Hiss, Wires, Breath, Foil, Digital, Dust, Beads, Glass, Bubbles or Contact (a single click, a bouncing relay, a searching hard drive).
-  - Body: Drum, Impossible (a drum with more dimensions than there are), FM, Feedback or Signal (a sine pip, mains hum, a modem).
+  - Texture: Hiss, Wires, Breath, Foil, Digital, Dust, Beads, Glass, Bubbles, Contact (a single click, a bouncing relay, a searching hard drive) or Interference (a dimmer, a phone next to a loudspeaker, a charger).
+  - Body: Drum, Impossible (a drum with more dimensions than there are), FM, Feedback, Signal (a sine pip, mains hum, a modem) or Soft gate (a tone that gets darker as it gets quieter).
   - Each of the five sounds on the map can have its own. Sliding blends them.
 - **Organic, Electronic, Experimental** pick those ingredients for you. So does Roll.
 - **Material** goes from skin through wood, glass and metal to shimmer. **Warp** makes a drum bend when you hit it hard.
 - **Attack** and **Sustain** shape the hit and what follows it. They know exactly when each hit lands, so they never guess.
-- **Effects**: Ring, Drive (Tube, Huge, Creature, Fracture, Tape), Crush (Bits, Codec), Squash, Filter (Clean, Donut), Echo, Spring and Space. Turn a bar up to use it, click its name to switch it off and on, click the word below to change its character. Loudness stays about the same, so you hear the character and not the volume.
+- **Effects**: Ring, Drive (Tube, Huge, Creature, Fracture, Tape), Crush (Bits, Codec), Squash, Skip (Stutter, Buzz, Shuffle), Filter (Clean, Donut), Echo, Spring and Space. Turn a bar up to use it, click its name to switch it off and on, click the word below to change its character. Loudness stays about the same, so you hear the character and not the volume.
+- **Skip** gets the start of the hit stuck, like a scratched CD, and then stops dead. More is longer. Its deep settings are the size of the piece, whether the repeats get faster or slower, holes, width, and how much of the drum carries on afterwards.
 - **Spring** and **Space** belong to the drum, like every other effect. Up to the middle they are added to it; past the middle the drum itself steps back until only the spring or the room is left.
-- **Deep settings**: right-click an effect to get at what is behind it, 40 settings in all. Space has size, decay, delay, tone, low cut, width and movement. Spring has decay, tension, length, drip, tone, drive, width and one to three springs. Every value can be typed.
+- **Deep settings**: right-click an effect to get at what is behind it, 45 settings in all. Space has size, decay, delay, tone, low cut, width and movement. Spring has decay, tension, length, drip, tone, drive, width and one to three springs. Every value can be typed.
 - **Roll** covers all of this. It plays 40 ideas quietly to itself, throws out weak and harsh ones, and keeps the four that sound furthest apart. The corners are named after what you hear. Towards Wild it also adds effects. Whatever you lock stays, and so do effects you set yourself.
 - **Roll only one thing**: right-click any bar or value, for this drum or the whole kit. Everything else stays.
+
+## Motion
+
+**Motion** at the top right opens a panel with everything that moves the sound by itself. The window gets wider, so nothing is squeezed, and it works on both pages.
+
+- **Drag a modulator onto anything** to move it: a bar, a value in Detail, an effect, a deep setting, one of the three pairs behind Simplify, the map, level, pan or width in Mix, or Sympathy, Finish, Dust and Duck in Kit. Everything that can be moved lights up. Let go and it is connected. Or rest on the spot for a moment, and moving up or down sets how much, while you hear it. Waiting on a tab, a page or a pad opens it on the way.
+- **Point at a modulator** to see what it moves. A dot on a pad or a tab means there is more there. **Right-click a bar** to see what moves it. A thin line beside every bar shows how far it can go.
+- **Click a modulator** to open it: its picture, its settings, and how much it moves each thing. The white dot is where it is now.
+- **Onto another modulator**: it then changes how fast that one goes, or how much of it there is.
+- Connections belong to the drum, modulators to the project. With **Whole kit** on, a drag connects every drum that is not protected. A drum you copy or save brings its modulators along.
+
+There can be sixteen, any kind as often as you like, from **Add**:
+
+| | |
+| --- | --- |
+| **Goes by itself** | **LFO**: seven shapes, one of them yours to draw; in step with the tempo or freely in seconds; with the song, over again with every hit, or once. **Drift** wanders. **Rise** is one slow move over 4 to 64 bars |
+| **Starts with a hit** | **Envelope**: draw it, up to eight points. **Dice**: a new value for every hit; it can also repeat its last few. **Steps**: moves on with every hit, or with every second, third and so on |
+| **Follows how you play** | **Touch**: how hard, or how long since the last hit. **Pace**: how fast. **Map**: where on the map the hit lands. **Bar**: where in the bar |
+| **Listens** | **Follow**: rises when another drum plays, the whole kit, or another track in Live |
+| **From your keyboard** | **Pressure** and **Mod wheel** |
+
+At the top of the panel are **four bars of your own**. Give them names, drag each name onto as many things as you like, and move them all with one bar, or automate it in Live.
+
+To **follow another track in Live**, choose "Another track in Live" in a Follow. Then, on the other track, set Audio To to the track with ciperki and choose ciperki in the box below it. ciperki only listens to it; you do not hear that track through it.
 
 ## Bringing sounds in
 
@@ -102,7 +127,8 @@ Everything you save is in `Documents\ciperki`. Hits you drag into Live stay ther
 | --- | --- |
 | Click a number | Type a value: `52 Hz`, `F1`, `120 ms`, `40%` |
 | Click a part's name, such as Boom | That part stays when you roll |
-| Right-click a bar | Roll only that. On an effect: its deep settings, and off or on. On Simplify: its three pairs |
+| Right-click a bar | See what moves it, or roll only that. On an effect: its deep settings, and off or on. On Simplify: its three pairs |
+| Escape while dragging a modulator | Nothing changes |
 | Right-click a lane or a pattern's number | Copy, paste, and more |
 | Protect | The whole drum stays when you roll all, turn whole-kit bars or switch kits |
 | Right-click a pad | Copy, paste, save, load, protect |
@@ -117,7 +143,8 @@ Everything you save is in `Documents\ciperki`. Hits you drag into Live stay ther
 | Body: Impossible | The same resonators, tuned like a drum with more than three dimensions, or like one with a fractal skin. |
 | Body: FM, Feedback | Two-tone FM and loopback FM, whose partials bend their own pitch; and eight moving delays that feed each other through distortion. |
 | Body: Signal | One oscillator behind a gate, so it starts and stops instead of fading: a sine, hum with the spikes of a rectifier, or a tone that jumps between a modem's frequencies. |
-| Texture | Hiss is eight noise bands that flutter together, as recorded noise does. Wires are twenty snare wires thrown by the moving skin. Dust, Glass and Bubbles are thousands of small ringing grains. Beads are a shaker: they hit the inside of one shell at random, so they all share its tone (after Perry Cook's PhISEM). Breath gusts, Foil rings through a small thin object, Digital is a shift-register noise chip. Contact is a plan of when something switches: one click, contacts that bounce and let go, or a stepping motor that seeks. |
+| Body: Soft gate | A tone behind a filter that opens and closes with its own loudness, quickly at first and then slowly, as a lamp and a light-sensitive resistor do. |
+| Texture | Hiss is eight noise bands that flutter together, as recorded noise does. Wires are twenty snare wires thrown by the moving skin. Dust, Glass and Bubbles are thousands of small ringing grains. Beads are a shaker: they hit the inside of one shell at random, so they all share its tone (after Perry Cook's PhISEM). Breath gusts, Foil rings through a small thin object, Digital is a shift-register noise chip. Contact is a plan of when something switches: one click, contacts that bounce and let go, or a stepping motor that seeks. Interference is the pulse a phone sends 217 times a second, the mains cut open by a dimmer, or the whine of a switching supply, each heard through a small ringing wire. |
 | Simplify and Complicate | They change the numbers a drum is calculated from. Silk moves every overtone to the nearest harmonic, Rust pushes them away and lets five loose parts jump on the moving skin. Wool and Porcelain change the contact, the damping and how much of the top rings. Polyester lets the strongest part push the others out and thins noise until single clicks are left, Bark does the opposite and gives every hit its own small changes. |
 | Lilt | The beat is stretched piece by piece, so steps keep their order and every round takes as long as before. |
 | Sliding between sounds | Partials travel in pitch to where the next sound needs them (one-dimensional optimal transport), so nothing crossfades. |
@@ -131,6 +158,8 @@ Everything you save is in `Documents\ciperki`. Hits you drag into Live stay ther
 | Backwards | Computed, not played back: every resonator grows toward its strike instead of fading from it. |
 | Filter and echo | A four-pole zero-delay filter, or Donut, and a tape-like ping-pong echo for each drum. |
 | Effects | After Airwindows (Huge, Creature, Fracture, ToTape, Pop, Donut, Ring Modulator) and świeżo (its codec), rewritten to run per hit. |
+| Skip | The drum plays into a short memory, and the first piece is played from there again and again, with edges short enough to stay dry and long enough not to click. |
+| Motion | Every hit has its own copy of what moves it, worked out 1500 times a second in the engine, so it stays exact when you export. |
 | Space | A room for each drum: six first reflections, then four diffusers and eight delay lines that feed each other and slowly move. |
 | Spring | One to three springs for each drum, after świeżo's tank: a sound runs through up to 128 stretched all-pass filters, which delay the high tones more than the low ones, and then bounces back and forth. Every bounce chirps. |
 | Sympathy | Drums ring along with each other. |
@@ -149,7 +178,7 @@ cmake -B build -A x64 -DJUCE_WEBVIEW2_PACKAGE_LOCATION=%CD%/packages
 cmake --build build --config Release
 ```
 
-`engine/build-wasm.sh` rebuilds the browser version of the engine (`ui/engine.js`), which needs Emscripten and Eigen. `node engine/tests/check.js` plays every kit and checks the output. Adding `-DCIPERKI_TESTS=ON` to the first `cmake` line builds `ciperki_state`, which checks that projects from versions 0.2 to 0.5 still open.
+`engine/build-wasm.sh` rebuilds the browser version of the engine (`ui/engine.js`), which needs Emscripten and Eigen. `node engine/tests/check.js` plays every kit and checks the output. Adding `-DCIPERKI_TESTS=ON` to the first `cmake` line builds `ciperki_state`, which checks that projects from versions 0.2 to 0.6 still open.
 
 ## Folders
 
