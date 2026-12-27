@@ -1,7 +1,7 @@
 /* Where the sound comes from. Inside the plugin that is the native engine; in a browser it is the same engine as
    WebAssembly, running in an audio worklet. The interface only talks to Host and never knows which one it has. */
 'use strict';
-const HitInfo=a=>{const s={};KEYS.forEach((k,i)=>s[k]=a[8+i]);s.m=a.slice(24,60);s.b=a.slice(60,76);EX.forEach((k,i)=>s[k]=a[76+i]);return{pad:a[0],vel:a[1],X:a[2],Y:a[3],dur:a[4],from:a[5]>=0?[a[5],a[6]]:null,n:a[7],semis:a[88]>500?a[88]-1000:null,flt:a[89]||0,res:a[90]||0,fx:a.slice(91,100),s}};
+const HitInfo=a=>{const s={};KEYS.forEach((k,i)=>s[k]=a[8+i]);s.m=a.slice(24,60);s.b=a.slice(60,76);EX.forEach((k,i)=>s[k]=a[76+i]);return{pad:a[0],vel:a[1],X:a[2],Y:a[3],dur:a[4],from:a[5]>=0?[a[5],a[6]]:null,n:a[7],semis:a[88]>500?a[88]-1000:null,flt:a[89]||0,res:a[90]||0,fx:a.slice(91,100),cl:a.slice(100,103),s}};
 const wasmBytes=()=>Uint8Array.from(atob(CK_WASM),c=>c.charCodeAt(0));
 const wasmImports={env:{emscripten_notify_memory_growth(){}},wasi_snapshot_preview1:{proc_exit(){},fd_write:()=>0,fd_close:()=>0,fd_seek:()=>0}};
 /* one engine instance with a message interface; shared by the worklet and the fallback */
@@ -10,7 +10,7 @@ function EngineBox(mod,sr,imports,post){
  return{msg(d){const put=a=>F(e.ck_in(),a.length).set(a);
    switch(d[0]){case'pad':put(d[2]);e.ck_pad(d[1]);break;case'glob':put(d[1]);e.ck_glob();break;case'params':put(d[1]);e.ck_params(d[1].length);break;case'param':e.ck_param(d[1],d[2]);break;case'pats':put(d[1]);e.ck_pats(d[1].length);break;case'keys':e.ck_keys(d[1],d[2]);break;
     case'hit':e.ck_hit(d[1],d[2],d[3]||0);break;case'off':e.ck_off(d[1]);break;case'snip':{const x=d[1];for(let i=0;i<x.length||!i;i+=4000){const c=x.subarray(i,i+4000);put(c);e.ck_snip(x.length,d[2],i,c.length)}break}case'key':e.ck_key(d[1],d[2],d[3],d[4]);break;case'keyoff':e.ck_keyoff(d[1]);break;case'hear':put(d[1]);e.ck_pad(16);e.ck_audition(.9);break}},
-  run(L,R){const n=L.length;e.ck_process(n,0,0,0);L.set(F(e.ck_left(),n));R.set(F(e.ck_right(),n));const h=[];while(e.ck_pop())h.push(Array.from(F(e.ck_info(),100)));since+=n;if(h.length||since>sr/30){e.ck_meters();post({h,m:Array.from(F(e.ck_info(),67)),beat:e.ck_beat(),time:e.ck_time(),k:[e.ck_shown(0),e.ck_shown(1)],z:e.ck_salt()});since=0}}}}
+  run(L,R){const n=L.length;e.ck_process(n,0,0,0);L.set(F(e.ck_left(),n));R.set(F(e.ck_right(),n));const h=[];while(e.ck_pop())h.push(Array.from(F(e.ck_info(),103)));since+=n;if(h.length||since>sr/30){e.ck_meters();post({h,m:Array.from(F(e.ck_info(),67)),beat:e.ck_beat(),time:e.ck_time(),k:[e.ck_shown(0),e.ck_shown(1)],z:e.ck_salt()});since=0}}}}
 const Host=(()=>{
  const J=window.__JUCE__&&window.__JUCE__.backend,H={plugin:!!J,on:{},beat0:0,time0:0,at:performance.now(),bpm:120,running:false,daw:false,held:[0,0],salt:0};let send=()=>{},last={pads:[],glob:'',seq:'',par:null};
  H.beat=()=>H.beat0+(H.running?(performance.now()-H.at)/60000*H.bpm:0);H.time=()=>H.time0+(H.running?(performance.now()-H.at)/1000:0);

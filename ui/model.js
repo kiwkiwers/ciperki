@@ -28,9 +28,9 @@ const KEYS=['p','boom','bp','bl','bd','body','mat','tail','click','ct','smack','
 /* what the noise and the ringing part are made of. tx tx2 tb: two textures and how much of the second, tc: its character;
    bk bk2 bb bc: the same for the body; hb: how much a hard hit bends it; sh: shimmer; mv: how particles move; sl: smack length */
 const EX=['tx','tc','tx2','tb','bk','bc','bk2','bb','hb','sh','mv','sl'],EX0=()=>Object.fromEntries(EX.map(k=>[k,0]));
-const TEX=[{n:'Hiss',c:'Flutter',i:'Hiss: plain noise, as in drum machines.'},{n:'Wires',c:'Looseness',i:'Wires: snare wires thrown about by the drumhead.'},{n:'Dust',c:'Density',i:'Dust: thousands of tiny grains, from ticks to sand.'},{n:'Glass',c:'Density',i:'Glass: splinters and shards.'},{n:'Bubbles',c:'Density',i:'Bubbles: drips, splashes and bloops.'},{n:'Breath',c:'Gusts',i:'Breath: air that gusts and darkens.'},{n:'Foil',c:'Ring',i:'Foil: noise rung through a small object, from paper to tin.'},{n:'Digital',c:'Crunch',i:'Digital: a noise chip that slows down as it fades.'},{n:'Beads',c:'Fill',i:'Beads: a shaker, from a few seeds to fine sand.'}];
-const BOD=[{n:'Drum',m:'Material',i:'Drum: skin, wood or metal, up to gongs that shimmer.'},{n:'Impossible',m:'Dimensions',i:'Impossible: drums in four or more dimensions, and drums with a fractal skin.'},{n:'FM',m:'Ratio',i:'FM: one tone shaking another.'},{n:'Feedback',m:'Scatter',i:'Feedback: moving echoes that feed each other through distortion.'}];
-const TX={hiss:0,wires:1,dust:2,glass:3,bubbles:4,breath:5,foil:6,digital:7,beads:8},BK={drum:0,impossible:1,fm:2,loop:3};
+const TEX=[{n:'Hiss',c:'Flutter',i:'Hiss: plain noise, as in drum machines.'},{n:'Wires',c:'Looseness',i:'Wires: snare wires thrown about by the drumhead.'},{n:'Dust',c:'Density',i:'Dust: thousands of tiny grains, from ticks to sand.'},{n:'Glass',c:'Density',i:'Glass: splinters and shards.'},{n:'Bubbles',c:'Density',i:'Bubbles: drips, splashes and bloops.'},{n:'Breath',c:'Gusts',i:'Breath: air that gusts and darkens.'},{n:'Foil',c:'Ring',i:'Foil: noise rung through a small object, from paper to tin.'},{n:'Digital',c:'Crunch',i:'Digital: a noise chip that slows down as it fades.'},{n:'Beads',c:'Fill',i:'Beads: a shaker, from a few seeds to fine sand.'},{n:'Contact',c:'Switch',i:'Contact: a single click, a bouncing relay, or a hard drive looking for something.'}];
+const BOD=[{n:'Drum',m:'Material',i:'Drum: skin, wood or metal, up to gongs that shimmer.'},{n:'Impossible',m:'Dimensions',i:'Impossible: drums in four or more dimensions, and drums with a fractal skin.'},{n:'FM',m:'Ratio',i:'FM: one tone shaking another.'},{n:'Feedback',m:'Scatter',i:'Feedback: moving echoes that feed each other through distortion.'},{n:'Signal',m:'Source',i:'Signal: a tone that is switched on and off. A sine pip, mains hum, or a modem.'}];
+const TX={hiss:0,wires:1,dust:2,glass:3,bubbles:4,breath:5,foil:6,digital:7,beads:8,contact:9},BK={drum:0,impossible:1,fm:2,loop:3,signal:4};
 const F0=v=>45*2**(v*5.5),FB=v=>32*2**(v*2),TB=v=>.06*2**(v*4.3),TT=v=>.03*2**(v*6),FA=v=>500*2**(v*4.6),TA=v=>.012*2**(v*6.6);
 const iF0=f=>Math.log2(f/45)/5.5,iFB=f=>Math.log2(f/32)/2,iTB=t=>Math.log2(t/.06)/4.3,iTT=t=>Math.log2(t/.03)/6,iFA=f=>Math.log2(f/500)/4.6,iTA=t=>Math.log2(t/.012)/6.6;
 const RAT=[[1,1.594,2.136,2.296,2.653,2.918,3.156,3.501,3.6,3.652,4.06,4.154],[1,2.756,3.9,5.404,6.6,8.933,10.1,11.7,13.3,14.6,16,17.5],[1,1.34,1.83,2.41,2.92,3.47,4.15,4.86,5.6,6.5,7.6,8.9]];
@@ -87,7 +87,7 @@ const ING=[['breath','hiss','digital','drum','fm','loop'],['breath','hiss','bubb
 /* the balance bar mixes them: the strongest side leads and the second one blends in */
 function ingredients(kind,ch){const I=ING[kind]||ING[0],o=[0,1,2].sort((a,b)=>ch[b]-ch[a]),m=ch[o[1]]/(ch[o[0]]+ch[o[1]]+1e-9),b=m<.2?0:(m-.2)/.6,t=o.map(i=>TX[I[i]]),q=o.map(i=>BK[I[i+3]]);return{tx:t[0],tx2:t[1],tb:t[0]===t[1]?0:b,bk:q[0],bk2:q[1],bb:q[0]===q[1]?0:b}}
 /* puts ingredients into a sound; its overtones follow when the body becomes, or stops being, an impossible one */
-const TCH=[.5,.35,.65,.5,.4,.5,.55,.5,.6];
+const TCH=[.5,.35,.65,.5,.4,.5,.55,.5,.6,.4];
 function dressSound(s,g){const was=s.bk===BK.impossible;Object.assign(s,g);if(g.bk!==undefined&&was!==(s.bk===BK.impossible))s.m=modesOf(s);return s}
 /* every body has a setting of its own (material, dimensions, ratio, scatter), every texture its character. This is where they start for this kind of drum: as the kits use them */
 let starts=null;
@@ -118,7 +118,7 @@ function variant(c,dx,dy,wild,r,kind=0,ch=[1,0,0]){
  /* the ingredients: each corner may be made of something else, and the wilder the roll the more often */
  for(const k of EX)s[k]=c[k]||0;for(const k in EXSP)s[k]=clamp(s[k]+gauss(r)*a*EXSP[k],k==='sl'&&c.sl>0?.05:0);s.mv=r();if(c.sh>0)s.sh=clamp(c.sh+gauss(r)*a*.8,.05);
  const I=ING[kind]||ING[0],side=()=>{let q=r()*(1+wild);for(let i=0;i<3;i++)if((q-=ch[i]+wild/3)<0)return i;return 2};
- if(c.gen!==0){if(r()<.2+.55*wild){s.tx=wild>.75&&r()<.35?r()*TEX.length|0:TX[I[side()]];s.tb=0;if(s.tx!==c.tx)s.tc=clamp(startOf(kind,'tx',s.tx)+gauss(r)*a*.8);if(s.air>.02&&s.air<.25&&r()<wild)s.air+=.2*r()}if(r()<.12+.5*wild){s.bk=wild>.75&&r()<.35?r()*4|0:BK[I[side()+3]];s.bb=0;if(s.bk!==c.bk){const q=startOf(kind,'bk',s.bk);s.mat=clamp(q[0]+gauss(r)*a*.8);s.bc=clamp(q[1]+gauss(r)*a*.8);s.sh=q[2];if(s.body>.05&&s.body<.45)s.body+=.3*r()}}}
+ if(c.gen!==0){if(r()<.2+.55*wild){s.tx=wild>.75&&r()<.35?(z=>(z*10%1)>.93?TX.contact:z*9|0)(r()):TX[I[side()]];s.tb=0;if(s.tx!==c.tx)s.tc=clamp(startOf(kind,'tx',s.tx)+gauss(r)*a*.8);if(s.air>.02&&s.air<.25&&r()<wild)s.air+=.2*r()}if(r()<.12+.5*wild){s.bk=wild>.75&&r()<.35?r()*4|0:BK[I[side()+3]];s.bb=0;if(s.bk!==c.bk){const q=startOf(kind,'bk',s.bk);s.mat=clamp(q[0]+gauss(r)*a*.8);s.bc=clamp(q[1]+gauss(r)*a*.8);s.sh=q[2];if(s.body>.05&&s.body<.45)s.body+=.3*r()}}}
  const g=modesOf(s),d=s.bk===BK.impossible||c.bk===BK.impossible?(s.bk===c.bk?Math.min(1,Math.abs(s.mat-c.mat)*3):1):Math.min(1,Math.abs(s.mat-c.mat)*1.7);
  s.m=c.m.map((v,i)=>{const n=lerp(v,g[i],d);return i%3===0&&i?Math.max(0,n+gauss(r)*a*.22):i%3===1?clamp(n*(1+gauss(r)*a)):clamp(n,.02,1)});
  const tl=gauss(r)*a*.5,td=gauss(r)*a*.35;s.b=unitB(shiftBands(c.b,(s.at-c.at)*4.6).map((v,i)=>i<8?v*2**(tl*(i-4)):clamp(v*2**(td*(i-12)),.1,2.5)));
@@ -129,7 +129,7 @@ function score(s,c,wild,ref){
  const lvl=s.boom*1.1+s.body+s.smack*.6+s.air*.7+s.click*.3,harsh=Math.max(0,s.air*s.at+s.mat*s.body*s.p-.95);
  return -Math.max(0,ref*.8-lvl)*3-harsh*2-Math.abs(dist(s,c)-(.5+.95*wild))}
 const WORDS=[['boom','Boomier','Thinner',1],['mat',0,0,1.1],['w','Warped','Cleaner',1.3],['mb','Flammed','Single',1],['air','Airier','Drier',1],['click','Clickier','Blunter',.8],['smack','Punchier','Gentler',.8],['tail','Ringing','Muted',.8],['p','Higher','Deeper',1.2],['body','Fuller','Hollow',.8]];
-const TXW=['Hissing','Wired','Dusty','Glassy','Wet','Breathy','Tinny','Digital','Rattling'],BKW=['Natural','Unreal','Tonal','Flanged'];
+const TXW=['Hissing','Wired','Dusty','Glassy','Wet','Breathy','Tinny','Digital','Rattling','Switched'],BKW=['Natural','Unreal','Tonal','Flanged','Humming'];
 function nameIt(s,c,used){
  const k=(s.bk|0)!==(c.bk|0)&&s.body>.3?BKW[s.bk|0]:(s.tx|0)!==(c.tx|0)&&s.air>.25?TXW[s.tx|0]:0;if(k&&!used.includes(k))return k;
  const l=WORDS.map(([k,u,d,g])=>{const v=s[k]-c[k];return[Math.abs(v)*g,k==='mat'?(s.mat<.28?'Skin-like':s.mat<.68?'Wooden':'Metallic'):v>0?u:d]}).sort((a,b)=>b[0]-a[0]);
@@ -163,7 +163,7 @@ const HL=0,HB=1,HT=2,HLOW=3,HA=4,HN=5,HH=6,HP=8;
 /* how different two hits sound, in dB. Quiet parts count less */
 const apart=(a,b)=>{let s=0,w=0;for(let i=HP;i<a.length;i++){const m=Math.max(a[i],b[i])+60;if(m<=0)continue;s+=Math.abs(a[i]-b[i])*m;w+=m}return w?s/w:0};
 /* a sound the way this drum would play it, with its effects */
-const flatEar=(p,s)=>flatOne(s,p.ch,p.flt,p.res,{a:FYK.map(k=>p[k]||0),ringP:p.ringP,drvK:p.drvK,crK:p.crK,fltK:p.fltK,gen:4,deep:p.deep});
+const flatEar=(p,s)=>flatOne(s,p.ch,p.flt,p.res,{a:FYK.map(k=>p[k]||0),ringP:p.ringP,drvK:p.drvK,crK:p.crK,fltK:p.fltK,gen:4,deep:p.deep,cl:(p.cl||[0,0,0]).map(v=>clamp(v+(p.simp||0),-1,1)),byHand:p.byHand,fxBy:p.fxBy});
 const AIM=wild=>5.5+9.5*wild;
 function heardAlone(f,C,i,wild){const dx=i%2?1:-1,dy=i<2?1:-1,aim=AIM(wild),d=apart(f,C);
  return-Math.max(0,C[HL]-3-f[HL])*.45-Math.max(0,f[HL]-C[HL]-4)*.2-Math.max(0,-30-f[HL])*.3-Math.max(0,f[HH]-Math.max(C[HH]+4,-6))*.18-Math.max(0,d-aim*1.8)/aim-Math.max(0,.2-dy*(f[HB]-C[HB]))*.7-Math.max(0,.2-dx*(f[HT]-C[HT]))*.45}
@@ -204,7 +204,7 @@ function heardName(o,c,used){const{s,f}=o,C=c.f,a=c.s,tone=1-Math.min(1,Math.max
 const renamePad=pad=>{const used=[];pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])used.push(pad.n[i])});pad.v.forEach((s,i)=>{if(pad.lock[i]&&pad.n[i]||pad.own[i])return;pad.n[i]=nameIt(s,pad.c,used);used.push(pad.n[i])})};
 /* what one note does: gate cuts the drum when the note ends, rolls is 0 (off), -1 (while held) or how many */
 const NOTE0={gate:false,rolls:0,rate:3,acc:0,pit:0,lev:0,back:0,len:0};
-const newPad=(name,c,ch)=>({name,c,v:[],n:['','','',''],lock:[false,false,false,false],own:[0,0,0,0],pos:[.5,.5],sc:.05,path:{on:false,by:2,pts:[]},tw:{},ch,mods:[],mute:false,solo:false,choke:0,out:0,lvl:.8,pan:.5,flt:0,res:0,echo:0,echoT:4,note:{...NOTE0},keep:false,hold:{},kind:-1,gen:4,pick:{},width:.5,att:0,sus:0,ring:0,drive:0,crush:0,squash:0,open:0,space:.5,room:0,spring:0,deep:{},ringP:.585,drvK:0,crK:0,fltK:0,fxBy:''});
+const newPad=(name,c,ch)=>({name,c,v:[],n:['','','',''],lock:[false,false,false,false],own:[0,0,0,0],pos:[.5,.5],sc:.05,path:{on:false,by:2,pts:[]},tw:{},ch,mods:[],mute:false,solo:false,choke:0,out:0,lvl:.8,pan:.5,flt:0,res:0,echo:0,echoT:4,note:{...NOTE0},keep:false,hold:{},kind:-1,gen:4,pick:{},width:.5,att:0,sus:0,ring:0,drive:0,crush:0,squash:0,open:0,space:.5,room:0,spring:0,simp:0,cl:[0,0,0],deep:{},ringP:.585,drvK:0,crK:0,fltK:0,fxBy:''});
 const FYK=['width','att','sus','ring','drive','crush','squash','open','space'],DRVN=['Tube','Huge','Creature','Fracture','Tape'],CRN=['Bits','Codec'],FLTN=['Clean','Donut'];
 
 
@@ -387,17 +387,19 @@ const GROOVES=[
  {n:'Soft and warm',swing:.12,push:{2:.02},t:{0:'8.....5...7.....8.........7..4..',2:'....6.......6.......6.......6...',6:'4.3.4.3.4.3.4.3.4.3.4.3.4.3.4.3.',12:'6.....5...4.....5....6....4.....',11:'...4..5..4....4....5..4....4..5.',8:'..............5...............5.'}},
  {n:'Deep and empty',t:{0:'9...9...9...9...9...9...9...9...',3:'............7...............7...',7:'......6...................5.....',12:'..........5.....................',4:'..5...5...5...5...5...5...5...5.',14:'....................5...........',15:'..............................4.',1:'..7...7...7...7...7...7...7...7.'}}];
 /* ───────── handing everything to the engine as plain numbers. The order must match engine/Engine.h ───────── */
-const KIND={click:0,smack:1,air:2,body:3,tail:4,boom:5,p:6,x:7,y:8,flt:9,res:10,echo:11,width:12,att:13,sus:14,ring:15,drive:16,crush:17,squash:18,open:19,space:20,room:21,spring:22},PTW=['click','smack','air','body','tail','boom','p'],FTW=['bp','bl','at','al','ct','bd','mat','mb','w','tc','bc'];
+const KIND={click:0,smack:1,air:2,body:3,tail:4,boom:5,p:6,x:7,y:8,flt:9,res:10,echo:11,width:12,att:13,sus:14,ring:15,drive:16,crush:17,squash:18,open:19,space:20,room:21,spring:22,simp:23},PTW=['click','smack','air','body','tail','boom','p'],FTW=['bp','bl','at','al','ct','bd','mat','mb','w','tc','bc'];
 const flatSound=(s,o=[])=>{for(const k of KEYS)o.push(s[k]);for(const v of s.m)o.push(v);for(const v of s.b)o.push(v);for(const k of EX)o.push(s[k]||0);return o};
 /* an impossible body has its own overtones for every setting of its dimensions, so those are worked out here */
 const impAt=(s,d)=>{if(s.bk!==BK.impossible||!d)return s;const g=impModes(s.mat+d),t=Math.min(1,Math.abs(d)*3);return{...s,m:s.m.map((v,i)=>lerp(v,g[i],t))}};
 /* how much a hand or a stick changes the drum from hit to hit, by kind */
 const HAND=[0,0,.12,0,.12,.12,.25,.2,.45,.45,.9,.4,.3,.2,0,0];
 function flatPad(p,pads){const o=[];[p.c,...p.v].forEach(s=>flatSound(impAt(s,p.tw.mat||0),o));o.push(p.sc);FTW.forEach(k=>o.push(p.tw[k]||0));o.push(...p.ch,p.path.on?1:0,p.path.by,p.path.pts.length);for(let i=0;i<48;i++){const q=p.path.pts[i]||[.5,.5];o.push(q[0],q[1])}
- o.push(Math.min(12,p.mods.length));for(let i=0;i<12;i++){const m=p.mods[i];m?o.push(m.s,KIND[m.d],m.a):o.push(0,0,0)}o.push(p.choke,p.out,p.mute||pads&&pads.some(q=>q.solo)&&!p.solo?0:1);const n=p.note||NOTE0;o.push(n.gate?1:0,n.rolls,n.rate,n.acc,n.pit,n.lev,n.back,n.len,p.echoT??4,p.aflt||0,p.ares||0,...(p.afx||[.5,0,0,0,0,0,0,0,.5]),p.ringP??.585,p.drvK||0,p.crK||0,p.fltK||0,p.gen??4,p.hum??((p.gen??4)>3?HAND[kindOf(p)]||0:0),...DEEP.map(d=>p.deep?.[d[0]]??d[3]));return o}
+ o.push(Math.min(12,p.mods.length));for(let i=0;i<12;i++){const m=p.mods[i];m?o.push(m.s,KIND[m.d],m.a):o.push(0,0,0)}o.push(p.choke,p.out,p.mute||pads&&pads.some(q=>q.solo)&&!p.solo?0:1);const n=p.note||NOTE0;o.push(n.gate?1:0,n.rolls,n.rate,n.acc,n.pit,n.lev,n.back,n.len,p.echoT??4,p.aflt||0,p.ares||0,...(p.afx||[.5,0,0,0,0,0,0,0,.5]),p.ringP??.585,p.drvK||0,p.crK||0,p.fltK||0,p.gen??4,p.hum??((p.gen??4)>3?HAND[kindOf(p)]||0:0),...DEEP.map(d=>p.deep?.[d[0]]??d[3]),p.asimp||0,...(p.cl||[0,0,0]),handMask(p));return o}
 /* one sound on its own, with the effects it was played with. fx: {a: amounts, ringP, drvK, crK, fltK, gen} */
-const flatOne=(s,ch,flt=0,res=0,fx={})=>flatPad({aflt:flt,ares:res,afx:fx.a,ringP:fx.ringP,drvK:fx.drvK,crK:fx.crK,fltK:fx.fltK,gen:fx.gen,deep:fx.deep,hum:0,c:s,v:[s,s,s,s],sc:0,tw:{},ch,path:{on:false,by:0,pts:[]},mods:[],choke:0,out:0});
+/* effects you turned yourself. Silk calms the others */
+const handMask=p=>p.fxBy==='hand'?15:FXK.reduce((m,k,i)=>m|(p.byHand?.[k]?1<<i:0),0);
+const flatOne=(s,ch,flt=0,res=0,fx={})=>flatPad({asimp:0,cl:fx.cl,byHand:fx.byHand,fxBy:fx.fxBy,aflt:flt,ares:res,afx:fx.a,ringP:fx.ringP,drvK:fx.drvK,crK:fx.crK,fltK:fx.fltK,gen:fx.gen,deep:fx.deep,hum:0,c:s,v:[s,s,s,s],sc:0,tw:{},ch,path:{on:false,by:0,pts:[]},mods:[],choke:0,out:0});
 function flatGlob(S){const o=[S.key,S.scale,S.dpad,S.rep?1:0,S.keys,S.bpm,S.bend||2,S.shared?0:1],pad24=a=>{while(a.length<24)a.push(0);o.push(...a)};const[a,b,e,d,s,f,t,q,w]=S.src;pad24([a.shape,RATES[a.rate][1]]);pad24([b.shape,RATES[b.rate][1]]);pad24([e.len,Math.min(8,e.pts.length),...e.pts.slice(0,8).flat()]);pad24([d.speed]);pad24([s.v.length,...s.v.slice(0,16)]);pad24([f.pad,f.rel]);pad24([t.by,t.curve,t.max]);pad24([q.curve]);pad24([w.smooth]);return o}
 /* the values a DAW can automate: 11 per drum, then 4 for the kit, then filter, resonance and echo per drum */
-const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);for(const p of S.pads)o.push(p.flt||0,p.res||0,p.echo||0);o.push(S.spring||0);for(const p of S.pads)o.push(...FYK.map(k=>p[k]||0));for(const k of['room','spring'])for(const p of S.pads)o.push(p[k]||0);return o};
+const flatParams=S=>{const o=[];for(const p of S.pads)o.push(p.pos[0],p.pos[1],...PTW.map(k=>p.tw[k]||0),p.lvl,p.pan);o.push(S.air,S.fin,S.dust,S.duck);for(const p of S.pads)o.push(p.flt||0,p.res||0,p.echo||0);o.push(S.spring||0);for(const p of S.pads)o.push(...FYK.map(k=>p[k]||0));for(const k of['room','spring','simp'])for(const p of S.pads)o.push(p[k]||0);return o};
 if(typeof module!=='undefined')Object.assign(module.exports,{freshState,EX,TEX,BOD,TX,BK,FYK,ING,ingredients,dress,startOf,swap,choose,renew,rollFx,mixS,upPad,impModes,makeKit,recipe,soundAt,flatPad,flatGlob,flatParams,flatOne,flatSound,KITS,GROOVES,ROLES,roleSound,KEYS,midiFile,setTaste,rollPad,listenRoll,listenOnly,heardAlone,heardName,apart,AIM,CORNERS,rng,flatEar,DEEP,DEEPF,deepAt,setDeep,drumTags,kitTags,placeOf,EARS,migrate,hintOf,genModes,genBands,PARTS,HAND,renew,kindOf});

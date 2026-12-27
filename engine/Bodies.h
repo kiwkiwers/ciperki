@@ -2,6 +2,7 @@
 //
 //   FmBody    one tone shaking another, plus partials that shake their own pitch (loopback FM, after Smyth and Hsu)
 //   Loop      eight moving delays that feed each other through distortion
+//   Signal    not a drum at all: a sine pip, mains hum or modem chirps, switched on and off instead of struck
 //   Plate     metal whose overtones push each other through stiff points, so it brightens after the hit. Solved with a
 //             scalar auxiliary variable (after Bilbao, Ducceschi and Zama), which cannot blow up however hard it is hit
 #pragma once
@@ -50,6 +51,24 @@ struct Loop {
             const float o = lp[0] - lp[1] + lp[2] - lp[3] + lp[4] - lp[5] + lp[6] - lp[7]; float s = 0; for (int k = 0; k < K; ++k) s += (k & 1 ? -1.f : 1.f) * lp[k] * pan[k]; out[j] = (o + x * .35f) * .45f; side[j] = s * .45f;
         }
     }
+};
+
+// A tone that is switched on, stays as it is and is switched off. mat: from a sine pip through mains hum to a modem. grit: how far it reaches up,
+// which for the modem also means how fast it talks
+struct SignalBody {
+    struct Ctl { float f0 = 100, mat = 0, grit = 0, w = 0, drop = 0; }; double ph = 0, hp = 0, mp = 0; float left = 0, step = 1, z = 0, g = 0, to = 1; bool on = false; int bits = 0; Rng rng;
+    void strike (Rng& r) { rng.seed (r.next()); bits = 0; left = 0; step = to = 1; ph = mp = hp = 0; }
+    static float freq (float f0, float grit) { return f0 * std::exp2 (grit * 3); }
+    // the exponential envelope of the other bodies, read as a clock: on until it has fallen to about a third
+    void run (const Ctl& c, const float* env, float top, float* out, int n, float sr) {
+        const float inv = top > 1e-6f ? 1 / top : 0, f = std::min (sr * .42f, freq (c.f0, c.grit) * (1 + c.drop)), pip = 1 - sstep (.16f, .42f, c.mat), mod = sstep (.58f, .82f, c.mat), hum = std::sqrt (std::max (0.f, 1 - pip * pip - mod * mod)), k = 1 - std::exp (-1 / (.0006f * sr)); on = true;
+        const float fh = c.f0 / std::exp2 (std::round (std::log2 (c.f0 / 52.f))), nh = std::max (2.f, std::round (f / fh)), lim = sr * .42f, a2 = .95f, buzz = .25f + 1.1f * c.grit, baud = 55 * std::exp2 (c.grit * 4.2f); static const float tones[8] = { 1, 1.8333f, 1.3846f, 1, .7692f, 1.8333f, 1.3333f, 1.6667f };
+        for (int j = 0; j < n; ++j) { const float E = std::min (1.3f, env[j] * inv), gate = sstep (.34f, .37f, E); g += (gate - g) * k; float y = 0;
+            if (pip > .001f) { ph += f / sr; if (ph >= 1) ph -= 1; y += sinTurn (ph) * pip; }
+            if (hum > .001f) { hp += fh / sr; if (hp >= 1) hp -= std::floor (hp); const double u = hp * nh; const float s2 = sinTurn (2 * hp - std::floor (2 * hp)), q = s2 * s2, spike = q * q * q * q * s2; y += (sinTurn (hp) * .45f + s2 * a2 * .55f + spike * buzz + (nh * fh < lim ? sinTurn (u - std::floor (u)) * .38f * (.6f + .4f * s2) : 0)) * .86f * hum; }
+            if (mod > .001f) { if (--left <= 0) { const bool talk = E < .86f; to = talk ? tones[rng.next() & (E < .52f ? 7 : 3)] : 1.8333f; left = sr / (talk ? baud * (E < .52f ? 2.5f : 1) : baud * .5f) * (rng.next() & 1 ? 1.f : 2.f); } step += (to - step) * .08f; mp += std::min (.45f, f * step / sr); if (mp >= 1) mp -= 1; const float s = sinTurn (mp); y += (s + .16f * s * s * s) * .92f * mod; }
+            if (c.w > .01f) y *= 1 - c.w * .8f * (sinTurn (ph * .5) > 0 ? 1.f : 0.f); out[j] = y * g * top; }
+        if (g < 1e-4f && top * env[n - 1] * inv < .2f) z = 0; }
 };
 
 struct Plate {

@@ -9,11 +9,12 @@
 //   Foil      noise rung through a small thin object
 //   Digital   a shift-register noise chip whose clock slows down
 //   Beads     a shaker: beads hit the inside of one shell at random, so they all share its tone (after Perry Cook's PhISEM)
+//   Contact   things that switch: a single click, a relay that bounces and lets go again, the arm of a hard drive looking for its place
 #pragma once
 #include "Core.h"
 
 namespace cip {
-enum TexKind { TX_HISS, TX_WIRES, TX_DUST, TX_GLASS, TX_BUBBLES, TX_BREATH, TX_FOIL, TX_DIGITAL, TX_BEADS, kTex };
+enum TexKind { TX_HISS, TX_WIRES, TX_DUST, TX_GLASS, TX_BUBBLES, TX_BREATH, TX_FOIL, TX_DIGITAL, TX_BEADS, TX_CONTACT, kTex };
 
 struct TexCtl { float at = .5f, ch = .5f, mv = 0, hz = 200, hard = .85f, seed = 0; double dt = 1 / 48000.; }; // tone, character, movement, the drum's pitch, how hard it was hit
 
@@ -26,16 +27,16 @@ class Texture {
 public:
     int kind = -1; float g = 0, gT = 0;                    // how much of this one is in the blend
     void start (int k, const TexCtl& c, Rng& r) { // the map asked for another kind: begin clean
-        kind = k; rng.seed (r.next()); nz.seed (rng); fresh = true; count = 0; w = W(); p = P(); f = F(); br = Breath(); d = Digi(); bd = Beads(); (void) c;
+        kind = k; rng.seed (r.next()); nz.seed (rng); fresh = true; count = 0; w = W(); p = P(); f = F(); br = Breath(); d = Digi(); bd = Beads(); ct = Contact(); (void) c;
     }
-    void strike (const TexCtl& c, float) { if (kind < 0) return; sr = (float) (1 / c.dt); setup (c); if (kind == TX_WIRES) { for (int q = 0; q < 3; ++q) for (int i = 0; i < Wn; ++i) w.h[q][i] = w.h[q][i] * .3f + rng.uni() * .02f; for (auto& x : w.ph) x = 0; } if (isGrain()) { p.next = 0; p.first = true; } if (kind == TX_DIGITAL) d.t = 0; if (kind == TX_BEADS) bd.on *= .35f; }
+    void strike (const TexCtl& c, float) { if (kind < 0) return; sr = (float) (1 / c.dt); setup (c); if (kind == TX_WIRES) { for (int q = 0; q < 3; ++q) for (int i = 0; i < Wn; ++i) w.h[q][i] = w.h[q][i] * .3f + rng.uni() * .02f; for (auto& x : w.ph) x = 0; } if (isGrain()) { p.next = 0; p.first = true; } if (kind == TX_DIGITAL) d.t = 0; if (kind == TX_BEADS) bd.on *= .35f; if (kind == TX_CONTACT) plan (c); }
     // env: the level to follow, sample by sample. top: its peak in this hit
     void run (const TexCtl& c, const float* env, float top, float* mid, float* side, int n) {
         const float inv = top > 1e-6f ? 1 / top : 0; if (fresh) { fresh = false; sr = (float) (1 / c.dt); setup (c); }
-        switch (kind) { case TX_WIRES: wires (c, env, inv, mid, side, n); break; case TX_DUST: case TX_GLASS: case TX_BUBBLES: grains (c, env, inv, mid, side, n); break; case TX_BREATH: breath (c, env, inv, mid, side, n); break; case TX_FOIL: foil (c, env, inv, mid, side, n); break; case TX_DIGITAL: digital (c, env, inv, mid, side, n); break; case TX_BEADS: beads (c, env, inv, mid, side, n); break; default: break; }
+        switch (kind) { case TX_WIRES: wires (c, env, inv, mid, side, n); break; case TX_DUST: case TX_GLASS: case TX_BUBBLES: grains (c, env, inv, mid, side, n); break; case TX_BREATH: breath (c, env, inv, mid, side, n); break; case TX_FOIL: foil (c, env, inv, mid, side, n); break; case TX_DIGITAL: digital (c, env, inv, mid, side, n); break; case TX_BEADS: beads (c, env, inv, mid, side, n); break; case TX_CONTACT: contact (c, env, inv, mid, side, n); break; default: break; }
     }
     // sparse grains cannot be as loud on average as their envelope says; the level prediction asks here
-    static float fill (int kind, float ch) { return kind == TX_DUST ? mixf (.5f, 1.f, sstep (0, .4f, ch)) : kind == TX_GLASS ? mixf (.55f, 1.f, sstep (.1f, .7f, ch)) : kind == TX_BUBBLES ? .62f : kind == TX_BEADS ? mixf (.55f, .9f, sstep (0, .6f, ch)) : 1.f; }
+    static float fill (int kind, float ch) { return kind == TX_DUST ? mixf (.5f, 1.f, sstep (0, .4f, ch)) : kind == TX_GLASS ? mixf (.55f, 1.f, sstep (.1f, .7f, ch)) : kind == TX_BUBBLES ? .62f : kind == TX_BEADS ? mixf (.55f, .9f, sstep (0, .6f, ch)) : kind == TX_CONTACT ? mixf (.34f, .5f, sstep (.2f, .9f, ch)) : 1.f; }
 
 private:
     static constexpr int Wn = 20, Pn = 24, Fn = 32; Rng rng; Noise4 nz; bool fresh = true; float sr = 48000; int count = 0;
@@ -45,6 +46,7 @@ private:
     struct Breath { Band u, v, z, u2, v2; Drift m1, m2, m3, m4; float d1 = 0, d2 = 0, d3 = 0, d4 = 0; } br;
     struct Digi { int reg = 0x4ACE; float ph = 1, h = 0, p1 = 0, p2 = 0, t = 0; Band u; } d;
     struct Beads { float l = 0, on = 0; Band a, b, a2, b2; float h1 = 0, h2 = 0; } bd;
+    struct Contact { static constexpr int N = 24; int at[N] {}; float amp[N] {}, pan[N] {}; int n = 0, i = 0, t = 0, group = 0; float left = 0, p = 0, off = 0; Band a, b, d; bool let = false; } ct;
     bool isGrain() const { return kind == TX_DUST || kind == TX_GLASS || kind == TX_BUBBLES; }
     float tn (float hz) const { return std::tan ((float) kPi * std::min (hz, sr * .44f) / sr); }
 
@@ -122,6 +124,18 @@ private:
         const float u1 = 1 / std::sqrt (.5236f * f1 * k1 / (sr * .5f)), u2 = 1 / std::sqrt (.5236f * f2 * k2 / (sr * .5f)), p = rate / sr;
         for (int j = 0; j < n; ++j) { bd.on += (1 - bd.on) * rise; if (rng.uni() < p) bd.l += .4f + .6f * rng.uni(); const float a = bd.l * lv * env[j] * bd.on; bd.l *= tick; float z[4]; nz().store (z); const float x = z[0] * a, y = z[1] * a; bd.h1 += (x - bd.h1) * hp; bd.h2 += (y - bd.h2) * hp;
             mid[j] = bd.a.run (x, g1, k1, d1) * u1 * .62f + bd.b.run (x, g2, k2, d2) * u2 * .5f + (x - bd.h1) * .55f; side[j] = (bd.a2.run (y, g1, k1, d1) * u1 * .62f + bd.b2.run (y, g2, k2, d2) * u2 * .5f + (y - bd.h2) * .55f) * .5f; }
+    }
+    // what will switch, and when. Up to the middle a click grows into a relay: contacts bounce a few times, and let go when the sound ends.
+    // Past it the drive starts looking: short bursts at the speed of a stepping motor
+    void plan (const TexCtl& c) {
+        auto& q = ct; q.n = q.i = q.t = 0; q.let = false; q.group = 0; q.left = .03f * sr; const auto put = [&] (float sec, float amp) { if (q.n < Contact::N) { q.at[q.n] = (int) (sec * sr); q.amp[q.n] = amp; q.pan[q.n++] = rng.bi(); } }; put (0, 1);
+        const int bounces = (int) (5.99f * sstep (.14f, .5f, c.ch) * (1 - sstep (.75f, 1.f, c.ch))); float t = 0, gap = .0042f * (.7f + .6f * hash01 (c.seed * 8.7f)), a = .75f; for (int i = 0; i < bounces; ++i) { t += gap; put (t, a); gap *= .62f; a *= .72f; } }
+    void contact (const TexCtl& c, const float* env, float inv, float* mid, float* side, int n) {
+        auto& q = ct; const float hi = FA (c.at), h = hash01 (c.seed * 6.3f), seek = sstep (.55f, .85f, c.ch), heavy = sstep (.2f, .7f, c.ch), g1 = tn (hi), k1 = .9f, d1 = 1 / (1 + g1 * (g1 + k1)), g2 = tn (std::min (hi * .8f, 420 + 700 * h)), k2 = .22f, d2 = 1 / (1 + g2 * (g2 + k2)), g3 = tn (hi * (.42f + .2f * h)), k3 = .14f, d3 = 1 / (1 + g3 * (g3 + k3)), top = inv > 0 ? 1 / inv : 0, motor = (72 + 70 * h) * std::exp2 (1.1f * (c.ch - .7f));
+        for (int j = 0; j < n; ++j) { const float E = std::min (1.f, env[j] * inv); float x = 0; while (q.i < q.n && q.at[q.i] <= q.t) { x += q.amp[q.i]; q.p = q.pan[q.i++]; }
+            if (! q.let && E < .34f && heavy > .05f) { q.let = true; x += .62f * heavy * (1 - seek); q.p = -q.p; } // it lets go
+            if (seek > .01f && E > .06f && --q.left <= 0) { if (q.group <= 0) { q.group = 1 + (int) (rng.uni() * rng.uni() * 13); q.left = (.025f + .1f * rng.uni()) * sr; q.p = rng.bi() * .6f; } else { --q.group; q.left = sr / motor; x += seek * (.55f + .45f * rng.uni()) * std::sqrt (std::max (.05f, E)); } } ++q.t;
+            x *= top; const float y = q.a.run (x * 7, g1, k1, d1) + x * .8f + (q.b.run (x * 9, g2, k2, d2) * .8f + q.d.run (x * 8, g3, k3, d3) * .5f) * heavy; mid[j] = y * 1.15f; side[j] = y * q.p * .7f; }
     }
     static constexpr float kWires = .5f;
 };
