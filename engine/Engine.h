@@ -58,13 +58,16 @@ struct alignas (16) PadState {
     // optimal transport plan between the five sounds' resonances, built once per change
     int ns = 0; float q[kAnch][kSeg] {}, dl[kAnch][kSeg] {}, mass[kSeg] {}, mid[kSeg] {}, atot[kAnch] {};
 
+    static float lim (float v, float lo, float hi) { return v > lo ? (v < hi ? v : hi) : lo; }
+    // every number is kept inside its range, so a damaged project can sound odd but never break anything
     void read (const float* f) {
-        std::memcpy (a, f, sizeof a); f += kAnch * kSnd; sc = *f++; for (auto& t : tw) t = *f++; for (auto& c : ch) c = *f++;
-        pathOn = *f++ > .5f; by = (int) *f++; np = std::min (48, std::max (0, (int) *f++)); std::memcpy (pts, f, sizeof pts); f += 96;
-        nm = std::min (kRoutes, std::max (0, (int) *f++)); const auto route = [&f] (Mod& m) { m.s = std::min (kSlots + kOwn - 1, std::max (0, (int) f[0])); m.d = (int) f[1]; m.a = f[2]; f += 3; }; for (int k = 0; k < 12; ++k) route (mods[k]);
-        choke = (int) *f++; out = std::min (kOuts - 1, std::max (0, (int) *f++)); audible = *f++ > .5f;
-        gate = *f++ > .5f; rollN = std::min (64, std::max (-1, (int) *f++)); rollRate = std::min (8, std::max (0, (int) *f++)); rollAcc = *f++; rollPit = *f++; rollLev = *f++; back = std::min (2, std::max (0, (int) *f++)); backLen = std::min (5, std::max (0, (int) *f++)); echoT = std::min (7, std::max (0, (int) *f++)); aFlt = *f++; aRes = *f++; for (auto& v : aFx) v = *f++; ringP = *f++; drive = std::min (kDrive - 1, std::max (0, (int) *f++)); crush = std::min (1, std::max (0, (int) *f++)); flt = std::min (1, std::max (0, (int) *f++)); gen = (int) *f++; hum = clamp01 (*f++); for (int k = 0; k < kDeep0; ++k) dp[k] = clamp01 (*f++); aCl = *f++; for (auto& v : cl) v = *f++; byHand = (int) *f++;
-        for (int k = 12; k < kRoutes; ++k) route (mods[k]); for (int k = kDeep0; k < kDeep; ++k) dp[k] = clamp01 (*f++); skip = std::min (2, std::max (0, (int) *f++)); aSk = clamp01 (*f++);
+        std::memcpy (a, f, sizeof a); f += kAnch * kSnd; for (auto& q : a) { for (auto& v : q.k) v = lim (v, 0, 1); for (int j = 0; j < kModes; ++j) { q.m[j * 3] = lim (q.m[j * 3], -3, 8); q.m[j * 3 + 1] = lim (q.m[j * 3 + 1], 0, 8); q.m[j * 3 + 2] = lim (q.m[j * 3 + 2], .001f, 16); } for (auto& v : q.b) v = lim (v, 0, 64); for (int j = 0; j < kExtra; ++j) q.x[j] = lim (q.x[j], 0, j == TX || j == TX2 || j == BK || j == BK2 ? 64.f : 1.f); }
+        sc = lim (*f++, 0, 1); for (auto& t : tw) t = lim (*f++, -2, 2); for (auto& c : ch) c = lim (*f++, 0, 1);
+        pathOn = *f++ > .5f; by = (int) lim (*f++, 0, 3); np = (int) lim (*f++, 0, 48); for (auto& q : pts) for (auto& v : q) v = lim (*f++, 0, 1);
+        nm = (int) lim (*f++, 0, kRoutes); const auto route = [&f] (Mod& m) { m.s = (int) lim (f[0], 0, kSlots + kOwn - 1); m.d = (int) lim (f[1], 0, kDests); m.a = lim (f[2], -4, 4); f += 3; }; for (int k = 0; k < 12; ++k) route (mods[k]);
+        choke = (int) lim (*f++, 0, 99); out = (int) lim (*f++, 0, kOuts - 1); audible = *f++ > .5f;
+        gate = *f++ > .5f; rollN = (int) lim (*f++, -1, 64); rollRate = (int) lim (*f++, 0, 8); rollAcc = lim (*f++, -1, 1); rollPit = lim (*f++, -1, 1); rollLev = lim (*f++, -1, 1); back = (int) lim (*f++, 0, 2); backLen = (int) lim (*f++, 0, 5); echoT = (int) lim (*f++, 0, 7); aFlt = lim (*f++, -1, 1); aRes = lim (*f++, 0, 1); for (auto& v : aFx) v = lim (*f++, -1, 1); ringP = lim (*f++, -4, 4); drive = (int) lim (*f++, 0, kDrive - 1); crush = (int) lim (*f++, 0, 1); flt = (int) lim (*f++, 0, 1); gen = (int) lim (*f++, 0, 99); hum = clamp01 (*f++); for (int k = 0; k < kDeep0; ++k) dp[k] = clamp01 (*f++); aCl = lim (*f++, -1, 1); for (auto& v : cl) v = lim (*f++, -2, 2); byHand = (int) lim (*f++, 0, 255);
+        for (int k = 12; k < kRoutes; ++k) route (mods[k]); for (int k = kDeep0; k < kDeep; ++k) dp[k] = clamp01 (*f++); skip = (int) lim (*f++, 0, 2); aSk = clamp01 (*f++);
         for (auto& q : a) { const auto in = [] (float v, int n) { return (float) std::min (n - 1, std::max (0, (int) v)); }; q.x[TX] = in (q.x[TX], kTex); q.x[TX2] = in (q.x[TX2], kTex); q.x[BK] = in (q.x[BK], kBodies); q.x[BK2] = in (q.x[BK2], kBodies); }
         plan(); calib();
     }
@@ -95,7 +98,7 @@ struct alignas (16) PadState {
     }
 };
 // shared: the room of projects from before version 5, which all drums send into. Without it, only their ringing along is shared
-struct Globals { int key = -1, scale = 0, dpad = 0; bool rep = false; int keys = -1; float bpm = 112, bendRange = 2; bool shared = true; Slot src[kSlots]; int nl = 0; Link links[kLinks]; void read (const float* f) { shared = f[7] < .5f; bendRange = f[6] > 0 ? f[6] : 2; key = (int) f[0]; scale = (int) f[1]; dpad = (int) f[2]; rep = f[3] > .5f; keys = (int) f[4]; bpm = std::max (20.f, f[5]); f += 8; for (auto& q : src) { for (auto& v : q.v) v = *f++; if (! (q.v[0] >= 0 && q.v[0] < kModKinds)) q.v[0] = 0; } nl = std::min (kLinks, std::max (0, (int) *f++)); for (auto& l : links) { l.s = std::min (kSlots + kOwn - 1, std::max (0, (int) f[0])); l.to = (int) f[1]; l.what = (int) f[2]; l.a = f[3]; f += 4; } } };
+struct Globals { int key = -1, scale = 0, dpad = 0; bool rep = false; int keys = -1; float bpm = 112, bendRange = 2; bool shared = true; Slot src[kSlots]; int nl = 0; Link links[kLinks]; void read (const float* f) { const auto lim = PadState::lim; shared = f[7] < .5f; bendRange = f[6] > 0 ? lim (f[6], 0, 48) : 2; key = (int) lim (f[0], -1, 11); scale = (int) lim (f[1], 0, 2); dpad = (int) lim (f[2], 0, kPads - 1); rep = f[3] > .5f; keys = (int) lim (f[4], -1, kPads - 1); bpm = lim (f[5], 20, 999); f += 8; for (auto& q : src) { for (auto& v : q.v) v = lim (*f++, -4096, 4096); if (! (q.v[0] >= 0 && q.v[0] < kModKinds)) q.v[0] = 0; } nl = (int) lim (*f++, 0, kLinks); for (auto& l : links) { l.s = (int) lim (f[0], 0, kSlots + kOwn - 1); l.to = (int) lim (f[1], -1, 200); l.what = (int) lim (f[2], 0, 1); l.a = lim (f[3], -4, 4); f += 4; } } };
 
 // Wait-free handover of a value from one writer thread to the audio thread
 template <class T> struct Handover {
@@ -264,7 +267,7 @@ private:
             default: { const int n = std::min (31, std::max (2, (int) v[6])); const double x = f * n; const int k = std::min (n - 1, (int) x); const float a = v[9 + k]; return (v[8] > .5f ? mixf (a, v[9 + (k + 1) % n], (float) (x - k)) : a) * 2 - 1; } } }
     float srcVal (int i, const Ctx& h, bool& live) const {
         if (i >= kSlots) { live = true; return clamp01 (param[MC0 + std::min (kOwn - 1, i - kSlots)].load (std::memory_order_relaxed)); }
-        const auto& g = glob.get(); const float* v = g.src[i].v; if (g.nl == 0) return rawVal (i, v, h, live); const float a = strength (i, h, live); return a == 0 ? 0 : a * rawVal (i, v, h, live);
+        const auto& g = glob.get(); const float* v = g.src[i].v; if (g.nl == 0) return PadState::lim (rawVal (i, v, h, live), -1, 1); const float a = strength (i, h, live); return a == 0 ? 0 : a * PadState::lim (rawVal (i, v, h, live), -1, 1);
     }
     // how many turns an LFO has made: with the song, or since the hit (and then once, or for as long as it rings)
     double lfoAt (int i, const float* v, const Ctx& h, bool& live) const {
@@ -286,7 +289,7 @@ private:
             case M_ENV: { live = true; const float x = (float) (h.th / std::max (.01f, v[1])) * faster (i, h, live); const int n = std::min (12, std::max (1, (int) v[2])); const float* q = v + 3; if (x <= 0) return q[1]; for (int k = 1; k < n; ++k) if (x <= q[k * 2]) return mixf (q[k * 2 - 1], q[k * 2 + 1], (x - q[k * 2 - 2]) / std::max (.001f, q[k * 2] - q[k * 2 - 2])); return q[n * 2 - 1]; }
             case M_DRIFT: { live = true; const double x = (driftTime() + warp[i]) * (.1 + v[1] * 3) + v[2], k = std::floor (x), f = x - k; const float u = (float) (f * f * (3 - 2 * f)); return mixf (hash01 ((float) std::fmod (k, 8192.)), hash01 ((float) std::fmod (k + 1, 8192.)), u) * 2 - 1; }
             case M_STEPS: { const int n = std::min (16, std::max (1, (int) v[1])), e = std::max (1, (int) v[18]), k = ((int) h.n - 1) / e; return v[2 + (k % n + n) % n]; }
-            case M_FOLLOW: { live = true; const int w = (int) v[1]; if (w == 17) return slotS[i]; const double tau = (.05 + v[2]) / faster (i, h, live); if (w == 16) { float t = 0; for (int p = 0; p < kPads; ++p) t = std::max (t, (float) std::exp (-std::max (0., now - rt[p].last) / tau)); return t; } return (float) std::exp (-std::max (0., now - rt[std::min (kPads - 1, std::max (0, w))].last) / tau); }
+            case M_FOLLOW: { live = true; const int w = (int) v[1]; if (w == 17) return slotS[i]; const double tau = std::max (.01, .05 + v[2]) / faster (i, h, live); if (w == 16) { float t = 0; for (int p = 0; p < kPads; ++p) t = std::max (t, (float) std::exp (-std::max (0., now - rt[p].last) / tau)); return t; } return (float) std::exp (-std::max (0., now - rt[std::min (kPads - 1, std::max (0, w))].last) / tau); }
             case M_TOUCH: return v[1] < .5f ? curve (h.vel, v[2]) : curve (h.gap / std::max (.02f, v[3]), v[2]);
             case M_PRESS: live = true; return curve (h.pi < kPads ? pressS[h.pi] : 0, v[1]);
             case M_WHEEL: live = true; return slotS[i];
@@ -303,7 +306,7 @@ private:
     // once every 32 samples: what other modulators push along, what follows another track, and what moves the bars of the whole kit
     void motion() {
         const auto& g = glob.get(); const double sec = kBlk * dt; const Ctx h = lastCtx(); bool live = false, wheel = false; sideS = sidePk; sidePk = 0;
-        for (int i = 0; i < kSlots; ++i) { const float* v = g.src[i].v; const int kind = (int) v[0]; if (kind == M_WHEEL) { slotS[i] += (wheelT - slotS[i]) * (float) (1 - std::exp (-sec / (.004 + 1.2 * v[1] * v[1]))); if (! wheel) { wheel = true; wheelNow.store (slotS[i], std::memory_order_relaxed); } } else if (kind == M_FOLLOW && (int) v[1] == 17) { const float x = std::min (1.f, sideS * 1.4f); slotS[i] = x > slotS[i] ? slotS[i] + (x - slotS[i]) * .5f : slotS[i] * (float) std::exp (-sec / (.03 + v[2] * .7)); }
+        for (int i = 0; i < kSlots; ++i) { const float* v = g.src[i].v; const int kind = (int) v[0]; if (kind == M_WHEEL) { slotS[i] += (wheelT - slotS[i]) * (float) (1 - std::exp (-sec / (.004 + 1.2 * v[1] * v[1]))); if (! wheel) { wheel = true; wheelNow.store (slotS[i], std::memory_order_relaxed); } } else if (kind == M_FOLLOW && (int) v[1] == 17) { const float x = std::min (1.f, sideS * 1.4f); slotS[i] = x > slotS[i] ? slotS[i] + (x - slotS[i]) * .5f : slotS[i] * (float) std::exp (-sec / std::max (.005, .03 + v[2] * .7)); }
             if (g.nl && (kind == M_LFO || kind == M_DRIFT || kind == M_RISE)) { bool any = false; for (int k = 0; k < g.nl; ++k) any |= g.links[k].to == i && g.links[k].what == 0; if (! any) warp[i] = 0; else { const double f = faster (i, h, live) - 1; warp[i] += f * (kind == M_DRIFT ? sec : kind == M_RISE ? sec * bpm / 60 : v[7] > .5f ? sec * v[2] : sec * bpm / 60 / std::max (.05f, v[2])); } } }
         for (auto& a : kitAdd) a = 0; for (int k = 0; k < g.nl; ++k) if (const int t = g.links[k].to - kToKit; t >= 0 && t < 4) kitAdd[t] += g.links[k].a * srcVal (g.links[k].s, h, live);
         if ((++srcTick & 7) == 0) for (int i = 0; i < kSlots; ++i) { const bool on = g.src[i].kind() != M_NONE; srcNow[i].store (on ? srcVal (i, h, live) : 0.f, std::memory_order_relaxed); srcAt[i].store (on ? whereAt (i, g.src[i].v, h) : 0.f, std::memory_order_relaxed); }

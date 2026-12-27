@@ -41,7 +41,7 @@ struct Loop {
     // hold: a level to keep the loop at (backwards hits); otherwise only the strike feeds it
     void run (const Ctl& c, float* buf, const float* hold, float* out, float* side, int n, float sr) {
         aim (c, sr); const float drive = 1 + 6 * c.grit * c.grit, inv = 1 / drive, lpc = .55f + .4f * c.ct, th = .25f + 1.1f * hash01 (c.seed * 3.9f), co = std::cos (th), si = std::sin (th), da = std::exp (-1 / ((.002f + .012f * (1 - c.ct)) * sr)), de = std::exp (-1 / ((.03f + .15f * c.tail) * sr)), sweep = (hash01 (c.seed * 8.1f) < .5f ? 1.f : -1.f) * (.04f + .75f * c.move), md = .002f + .12f * c.move, body = 1 - c.mat * .75f, ns = .25f + .75f * c.mat; const F4 GI (inv), DR (drive), LP (lpc);
-        const float feed = std::sqrt (1 - g[0] * g[0]) * .8f;
+        const float feed = std::sqrt (std::max (.01f, 1 - g[0] * g[0])) * .8f; // with a lot of grit the first two lines feed back more than they lose
         for (int j = 0; j < n; ++j) {
             sp += c.f0 * (1 + 5 * a) / sr; if (sp >= 1) sp -= std::floor (sp); float x = (sinTurn (sp) * std::sqrt (a) * body + rng.bi() * a * ns) * (.4f + .6f * c.hard) + kick * c.ct; kick = 0; a *= da; e *= de; if (hold) x = (sinTurn (sp) * body * .7f + rng.bi() * ns) * hold[j] * feed;
             alignas (16) float v[K]; for (int k = 0; k < K; ++k) { ph[k] += rate[k]; if (ph[k] >= 1) ph[k] -= 1; d[k] += (D[k] * (1 + sweep * e + md * sinTurn (ph[k])) - d[k]) * .01f; const float dd = std::max (2.f, std::min ((float) kLen - 3, d[k])); float p = w - dd; if (p < 0) p += kLen; const int i = (int) p; const float f = p - i; const float* b = buf + k * kLen; v[k] = b[i] + (b[(i + 1) & (kLen - 1)] - b[i]) * f; }

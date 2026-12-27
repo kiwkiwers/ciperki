@@ -39,7 +39,7 @@ struct Ring {
 struct Tape { // ToTape9 at its middle settings: encode, a touch of hysteresis, tape curve, head bump, decode, clip
     struct Ch { double iE = 0, cE = 1, aE = 0, iD = 0, cD = 1, aD = 0, hy = 0, last = 0, bump = 0, h[4] {}, a[4][8] {}, b[4][8] {}, ls = 0; bool p = false, n = false; } c[2]; int pos = 0;
     void run (float* L, float* R, int n, float amt, double sr) {
-        const double os = sr / 44100, in = (.5 + .5 * amt) * 2, gin = in * in, out = 1 / std::pow (in, 1.1), f = .5 / os, bd = .05 * (.5 + amt) / os, bm = .25 * (.4 + amt * 1.1); const int stages = std::min (3, std::max (1, (int) std::floor (std::log2 (os * 2 + 1e-6))));
+        const double os = sr / 44100, in = (.5 + .5 * amt) * 2, gin = in * in, out = 1 / std::pow (in, 1.1), f = std::min (.9, .5 / os), bd = .05 * (.5 + amt) / os, bm = .25 * (.4 + amt * 1.1); const int stages = std::min (3, std::max (1, (int) std::floor (std::log2 (os * 2 + 1e-6))));
         double A0[2], A2[2], B1[2], B2[2]; for (int k = 0; k < 2; ++k) { const double K = std::tan (kPi * 68.75 / sr * (k ? .9375 : 1)), q = .618033988749894848, nn = 1 / (1 + K / q + K * K); A0[k] = K / q * nn; A2[k] = -A0[k]; B1[k] = 2 * (K * K - 1) * nn; B2[k] = (1 - K / q + K * K) * nn; }
         float* io[2] = { L, R }; const double sq = .0618 / std::sqrt (os);
         for (int j = 0; j < n; ++j) { for (int k = 0; k < 2; ++k) { Ch& C = c[k]; double s = io[k][j] * gin;
