@@ -19,7 +19,7 @@ Windows may warn that the file is from an unknown publisher, because it is not s
 - **Keys** plays the selected drum in notes instead. C3 is its own pitch.
 - **Pressure** (channel or per note) slides a drum toward its longer side. Pressure and the mod wheel are modulators in Motion, so they can move anything. Pitch bend range is in Kit.
 - **Notes** decides what one note does: stop with the note, rolls that speed up, climb or fade (or run for as long as you hold), and backwards hits.
-- Every drum has 24 automatable controls in Live: the two map directions, the six parts, pitch, level, pan, width, attack, sustain, and every bar in Effects. Sympathy, Finish, Dust and Duck are automatable for the whole kit. The ones called "Shared room" only matter in projects made before version 0.5.
+- Every drum has 25 automatable controls in Live: the two map directions, Simplify, the six parts, pitch, level, pan, width, attack, sustain, and every bar in Effects. Sympathy, Finish, Dust and Duck are automatable for the whole kit. The ones called "Shared room" only matter in projects made before version 0.5.
 - To mix drums on separate Live tracks, click **Give every drum its own output** in Mix, then add an audio track with "Audio From" set to ciperki and the matching output, such as "Out 1 Kick". You can also pick an output for one drum only. A drum on its own output keeps all its effects, with its echo, spring and space; Sympathy, Dust and Finish work on Main.
 - **Preview** (at the top) is hearing a drum because you changed it. Click it for silence while you turn bars, move on the map, roll or edit steps. Right-click it to hear the drum only once, when you let go. Pads, keys and Hear always sound.
 - **Variation: Same every time** (in Kit) makes every playback from the start of the song identical, so exports match what you heard.
@@ -32,15 +32,27 @@ The **Pattern** page has four patterns of 11 lanes. The Sound page shows the one
 - **Lanes** have their own length, step and timing. The length is the number next to the name: drag it, scroll it or click to type. Lanes of different lengths drift past each other. Right-click a lane to copy it, paste another one onto it (it keeps its drum), roll only that lane, or reverse it. Right-click a pattern's number to copy and paste all of it. Low drums sit at the bottom, as in Live's piano roll.
 - **Steps** have a strength, up to 8 splits, a chance and a spot of their own on the drum's map. With **Variation: Same every time** on, chance falls the same way in every playback.
 - **Rhythms** (click the pattern's name): grooves, 106 rhythms from around the world with their stories and usual tempos, and the ones you saved. A rhythm switches to half or double speed by itself if that brings it closer to how fast it is usually played. Tempos without a source are estimates, and say so. Low strokes go to low drums and high strokes to high ones; click a drum to choose another. Use a rhythm for the whole pattern, on top of what is there, or for one lane. Choosing one never starts playback.
+- **Lilt** plays a rhythm with the uneven timing it has where it comes from. It is off until you turn it on, in the rhythm's description or next to Swing, and then stays on for the next rhythms you choose. The dots on the page move to where the hits fall. Swing and the timing of single lanes work on top, and MIDI you drag out keeps it.
+  - Only measured timings are used. Samba, Batucada, Candombe, Sunu, Kalamatianos and Mazurka have their own; Gahu was measured too, and is even. For the others we found no measurement, so they stay even, and the window says so.
+  - Any lilt can be borrowed for any pattern, also five that belong to none of the 106 rhythms: Telespringar, Suku, Manjanin, Sumalen and Woloso-dòn.
 - **Save** a whole pattern or a single lane and use it in any project.
 - **Roll** makes a new version of the same rhythm, from Safe to Wild. **From here** makes what you hear the new starting point.
 - Drag the pattern's name out of the window onto a Live track to get it as MIDI. Drag a lane's name to get only that lane.
 
 ## Shaping a drum
 
+- **Simplify and Complicate**: one bar under the waveform, with the drum as it is in the middle. To the left it gets calmer, until one plain tone or one click is left. To the right it gets richer: more overtones, grains, loose parts that rattle, and differences between hits, but no distortion and hardly any extra loudness. Double-click brings the middle back. Right-click it for the three pairs it moves, to set each on its own:
+
+  | Left | Right | What the pair moves |
+  | --- | --- | --- |
+  | Silk | Rust | The tone: overtones in tune with each other and no metal, or ones that clash and beat, with rattling parts |
+  | Wool | Porcelain | The hit: soft, dark and damped, or hard, bright and ringing |
+  | Polyester | Bark | How much is going on: the strongest part and a few single clicks, or everything brought up, and every hit different |
+
+  Silk also holds back Ring, Drive, Crush and Squash, unless you set them yourself. The corners of the map stay apart however simple a drum gets.
 - **Texture** and **Body** have a word under their bar. Click it to choose what that part is made of.
-  - Texture: Hiss, Wires, Breath, Foil, Digital, Dust, Beads, Glass or Bubbles.
-  - Body: Drum, Impossible (a drum with more dimensions than there are), FM or Feedback.
+  - Texture: Hiss, Wires, Breath, Foil, Digital, Dust, Beads, Glass, Bubbles or Contact (a single click, a bouncing relay, a searching hard drive).
+  - Body: Drum, Impossible (a drum with more dimensions than there are), FM, Feedback or Signal (a sine pip, mains hum, a modem).
   - Each of the five sounds on the map can have its own. Sliding blends them.
 - **Organic, Electronic, Experimental** pick those ingredients for you. So does Roll.
 - **Material** goes from skin through wood, glass and metal to shimmer. **Warp** makes a drum bend when you hit it hard.
@@ -63,16 +75,17 @@ No audio from any file is kept, only numbers that describe the sounds.
 
 ## The kits
 
-Seventeen are built in. Point at one in the library to read what it is after. None of them contain samples.
+Twenty are built in. Point at one in the library to read what it is after. None of them contain samples.
 
 - **Starting points**: Half and half, Skin and wood, Clean circuits, Broken furniture, Dusty swing, Breakneck.
 - **After Igorrr**: Cathedral riot (his metal and baroque side, around *Spirituality and Distortion*) and Butchered break (chopped Amen breaks).
 - **After Bonobo**: Warm hands (around *Black Sands*) and Found things (around *Migration*).
 - **After Flying Lotus**: Late night haze (around *Los Angeles* and *Cosmogramma*) and Jazz from space (around *You're Dead!*).
 - **After Fred again..**: Night bus (around *Actual Life*) and Low ceiling (around "Rumble").
+- **Glitch**: White room (after Ryoji Ikeda), Office at night (after Alva Noto) and Blinking lights (between the two). Tones that switch on and off, white noise, relays, hum, and a lot of empty space.
 - **Minimal**: Dry clicks, Soft and warm, Deep and empty.
 
-The new ones each bring a rhythm made for them. It is first in the list under Rhythms, ciperki. Switching kits never changes your patterns.
+All but the starting points bring a rhythm made for them. It is first in the list under Rhythms, ciperki. Switching kits never changes your patterns.
 
 ## Taking sounds out
 
@@ -89,7 +102,7 @@ Everything you save is in `Documents\ciperki`. Hits you drag into Live stay ther
 | --- | --- |
 | Click a number | Type a value: `52 Hz`, `F1`, `120 ms`, `40%` |
 | Click a part's name, such as Boom | That part stays when you roll |
-| Right-click a bar | Roll only that. On an effect: its deep settings, and off or on |
+| Right-click a bar | Roll only that. On an effect: its deep settings, and off or on. On Simplify: its three pairs |
 | Right-click a lane or a pattern's number | Copy, paste, and more |
 | Protect | The whole drum stays when you roll all, turn whole-kit bars or switch kits |
 | Right-click a pad | Copy, paste, save, load, protect |
@@ -103,7 +116,10 @@ Everything you save is in `Documents\ciperki`. Hits you drag into Live stay ther
 | Body: Drum | Up to 60 tuned resonators per drum. Hard hits bend the pitch and spread energy upward, as a real skin or plate does. Metal adds 48 more. At the far end its overtones push each other, so it brightens after the hit (solved with a scalar auxiliary variable, which cannot blow up). |
 | Body: Impossible | The same resonators, tuned like a drum with more than three dimensions, or like one with a fractal skin. |
 | Body: FM, Feedback | Two-tone FM and loopback FM, whose partials bend their own pitch; and eight moving delays that feed each other through distortion. |
-| Texture | Hiss is eight noise bands that flutter together, as recorded noise does. Wires are twenty snare wires thrown by the moving skin. Dust, Glass and Bubbles are thousands of small ringing grains. Beads are a shaker: they hit the inside of one shell at random, so they all share its tone (after Perry Cook's PhISEM). Breath gusts, Foil rings through a small thin object, Digital is a shift-register noise chip. |
+| Body: Signal | One oscillator behind a gate, so it starts and stops instead of fading: a sine, hum with the spikes of a rectifier, or a tone that jumps between a modem's frequencies. |
+| Texture | Hiss is eight noise bands that flutter together, as recorded noise does. Wires are twenty snare wires thrown by the moving skin. Dust, Glass and Bubbles are thousands of small ringing grains. Beads are a shaker: they hit the inside of one shell at random, so they all share its tone (after Perry Cook's PhISEM). Breath gusts, Foil rings through a small thin object, Digital is a shift-register noise chip. Contact is a plan of when something switches: one click, contacts that bounce and let go, or a stepping motor that seeks. |
+| Simplify and Complicate | They change the numbers a drum is calculated from. Silk moves every overtone to the nearest harmonic, Rust pushes them away and lets five loose parts jump on the moving skin. Wool and Porcelain change the contact, the damping and how much of the top rings. Polyester lets the strongest part push the others out and thins noise until single clicks are left, Bark does the opposite and gives every hit its own small changes. |
+| Lilt | The beat is stretched piece by piece, so steps keep their order and every round takes as long as before. |
 | Sliding between sounds | Partials travel in pitch to where the next sound needs them (one-dimensional optimal transport), so nothing crossfades. |
 | Smack | A short burst of shaped noise. |
 | Stick | Contact time depends on how hard you hit, so harder is brighter and not only louder. Soft hits on hats and cymbals are darker and shorter. |
@@ -133,7 +149,7 @@ cmake -B build -A x64 -DJUCE_WEBVIEW2_PACKAGE_LOCATION=%CD%/packages
 cmake --build build --config Release
 ```
 
-`engine/build-wasm.sh` rebuilds the browser version of the engine (`ui/engine.js`), which needs Emscripten and Eigen. `node engine/tests/check.js` plays every kit and checks the output. Adding `-DCIPERKI_TESTS=ON` to the first `cmake` line builds `ciperki_state`, which checks that projects from versions 0.2, 0.3 and 0.4 still open.
+`engine/build-wasm.sh` rebuilds the browser version of the engine (`ui/engine.js`), which needs Emscripten and Eigen. `node engine/tests/check.js` plays every kit and checks the output. Adding `-DCIPERKI_TESTS=ON` to the first `cmake` line builds `ciperki_state`, which checks that projects from versions 0.2 to 0.5 still open.
 
 ## Folders
 
@@ -145,5 +161,7 @@ cmake --build build --config Release
 ## Licenses of what it uses
 
 The effects are based on [Airwindows](https://github.com/airwindows/airwindows) by Chris Johnson (MIT, text in `engine/airwindows-license.txt`). The bending resonator is an idea from [ChowKick](https://github.com/Chowdhury-DSP/ChowKick) by Jatin Chowdhury; none of its code is here.
+
+The lilts come from R. Polak and from M. Ohriner in *Music Theory Online* (2010 and 2012), from D. Goldberg (2015) and M. R. Haugen, and from our own measurements of the samba and candombe recordings that come with [carat](https://github.com/mrocamora/carat) (MIT), by M. Rocamora, L. Jure and others. Only the numbers are here, none of the recordings.
 
 JUCE 9 (AGPLv3, or JUCE's own license, which has a free tier), VST3 SDK (MIT), Eigen (MPL 2.0, used when rebuilding samples), Host Grotesk (SIL Open Font License, text in `ui/host-grotesk-license.txt`). The drum recognizer learned from drums made by ciperki itself, from the public-domain sample sets of Sonic Pi and VCSL (both CC0), and from the freely released Open Source Drumkit. None of those recordings are in this repository or in the plugin. For your own use none of these ask anything of you. Sharing the plugin with others does bring in JUCE's terms.

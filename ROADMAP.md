@@ -2,24 +2,16 @@
 
 ## Next build
 
-1. **Simplify and Complicate.** One bar on every pad with the drum as it is in the middle. Left makes it calmer, right makes it richer. It moves three pairs of materials together, and right-click opens those three as bars with a middle, to set each on its own. The left half is made and tuned first.
+Nothing on the list yet.
 
-   | Simplify | Complicate | What the pair moves |
-   | --- | --- | --- |
-   | **Silk** | **Rust** | The tone: overtones that agree with each other and no metal, or ones that clash, beat and make loose parts rattle along |
-   | **Wool** | **Porcelain** | The hit: soft, dark and damped, or hard, bright and ringing |
-   | **Polyester** | **Bark** | How much is going on: few layers, a clean tone and single static clicks, or thick, uneven and alive, every hit different |
+## Built in 0.6
 
-   - It changes how the drum is calculated and is not a filter afterwards. Fully left, one plain tone or one click remains.
-   - Complicate adds things inside the drum: overtones, grains, rattles, differences between hits. It adds no distortion and no loudness.
-   - Like the other bars it also works on the whole kit and can be automated from Live. Drums that don't use it sound exactly as before.
-   - The map never goes flat: however simple a drum gets, its corners still differ in pitch, length and tone.
-2. **Tiny sounds**, as two new ingredients. The Body **Signal** goes from a sine pip through mains hum to modem chirps. The Texture **Contact** goes from a single click through relays to a searching hard drive. They blend on the map like the others, and are calculated, not sampled.
-3. **Minimal glitch kits** after Ryoji Ikeda and Alva Noto: cold, exact, with a lot of empty space. Each with its own rhythm. The three minimal kits from 0.5 are rebuilt with Simplify and the tiny sounds.
-4. **Lilt.** A switch for each pattern that plays a rhythm with the uneven timing it has where it comes from, instead of on an even grid. Off, everything is exactly as it is now.
-   - It moves every lane of the pattern, also the ones you add, and the dots on the page show it. Swing and the timing of single lanes still work on top. MIDI dragged out keeps it.
-   - The timings come from published measurements, with their source, such as those for samba, candombe and Malian djembe music. A rhythm nobody has measured gets no made-up lilt, and says so.
-   - Any lilt can be borrowed for your own patterns.
+- **Simplify and Complicate.** One bar on every drum, with the drum as it is in the middle, over three pairs: Silk and Rust, Wool and Porcelain, Polyester and Bark. For one drum or the whole kit, by hand, by motion or by automation in Live.
+- **Tiny sounds**: the Body Signal (sine pip, mains hum, modem) and the Texture Contact (click, relay, hard drive).
+- **Three glitch kits** after Ryoji Ikeda and Alva Noto, each with its own rhythm, and the three minimal kits rebuilt.
+- **Lilt.** Rhythms can keep the uneven timing people measured where they come from, or borrow another's.
+
+Drums and patterns made before 0.6 sound as they did.
 
 ## Built in 0.5
 
