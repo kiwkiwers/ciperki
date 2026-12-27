@@ -4,7 +4,7 @@
 #include "Hear.h"
 #include <memory>
 #define API extern "C" __attribute__ ((used, visibility ("default")))
-static cip::Engine* E = nullptr; static cip::Engine* O = nullptr; static float in_[cip::kPatMax], outL[4096], outR[4096], info[128]; static std::vector<float> big;
+static cip::Engine* E = nullptr; static cip::Engine* O = nullptr; static float in_[cip::kPatMax], outL[4096], outR[4096], info[160]; static std::vector<float> big;
 API float* ck_in() { return in_; }
 API float* ck_left() { return outL; }
 API float* ck_right() { return outR; }
@@ -29,11 +29,12 @@ API void ck_keyoff (int note) { E->noteOff (note); }
 API void ck_note (int note, float vel) { E->noteOn (note, vel); }
 API void ck_audition (float vel) { E->audition (vel); }
 API void ck_dry (int on) { E->dry = on != 0; }
-API void ck_process (int n, int playing, double ppq, double bpm) { for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0; float* o[2] = { outL, outR }; E->process (o, 1, n, { playing != 0, ppq, bpm }); }
+static float side_[4096]; API float* ck_side() { return side_; } static bool useSide = false; API void ck_sidechain (int on) { useSide = on != 0; }
+API void ck_process (int n, int playing, double ppq, double bpm) { for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0; float* o[2] = { outL, outR }; E->process (o, 1, n, { playing != 0, ppq, bpm }, useSide ? side_ : nullptr); }
 API double ck_beat() { return E->beatNow(); }
 API double ck_time() { return E->timeNow(); }
-API int ck_pop() { cip::HitInfo h; if (! E->popHit (h)) return 0; float* f = info; *f++ = (float) h.pad; *f++ = h.vel; *f++ = h.x; *f++ = h.y; *f++ = h.dur; *f++ = h.fromX; *f++ = h.fromY; *f++ = h.n; std::memcpy (f, &h.s, sizeof h.s); f[cip::kSnd] = h.semis; f[cip::kSnd + 1] = h.flt; f[cip::kSnd + 2] = h.res; std::memcpy (f + cip::kSnd + 3, h.fx, sizeof h.fx); std::memcpy (f + cip::kSnd + 3 + cip::kFy, h.cl, sizeof h.cl); return 1; }
-API void ck_meters() { for (int i = 0; i < cip::kPads; ++i) info[i] = E->meter[i]; info[16] = E->peakL; info[17] = E->peakR; info[18] = E->wheelNow; for (int i = 0; i < cip::kPads; ++i) info[19 + i] = E->pressNow[i]; for (int i = 0; i < cip::kPads; ++i) { info[35 + i] = E->springNow[i]; info[51 + i] = E->roomNow[i]; } }
+API int ck_pop() { cip::HitInfo h; if (! E->popHit (h)) return 0; float* f = info; *f++ = (float) h.pad; *f++ = h.vel; *f++ = h.x; *f++ = h.y; *f++ = h.dur; *f++ = h.fromX; *f++ = h.fromY; *f++ = h.n; std::memcpy (f, &h.s, sizeof h.s); f[cip::kSnd] = h.semis; f[cip::kSnd + 1] = h.flt; f[cip::kSnd + 2] = h.res; std::memcpy (f + cip::kSnd + 3, h.fx, sizeof h.fx); std::memcpy (f + cip::kSnd + 3 + cip::kFy, h.cl, sizeof h.cl); f[cip::kSnd + 3 + cip::kFy + cip::kCloth] = h.skip; return 1; }
+API void ck_meters() { for (int i = 0; i < cip::kPads; ++i) info[i] = E->meter[i]; info[16] = E->peakL; info[17] = E->peakR; info[18] = E->wheelNow; for (int i = 0; i < cip::kPads; ++i) info[19 + i] = E->pressNow[i]; for (int i = 0; i < cip::kPads; ++i) { info[35 + i] = E->springNow[i]; info[51 + i] = E->roomNow[i]; info[67 + i] = E->srcNow[i]; } }
 // one hit of the sound in in_, without kit effects
 API float* ck_render (float sr, int n, float vel) { if (! O) O = new cip::Engine(); O->dry = true; O->prepare (sr); O->pad[cip::kAudition].back().read (in_); O->pad[cip::kAudition].publish(); O->audition (vel); big.assign ((size_t) n, 0); std::vector<float> r ((size_t) n); float* o[2] = { big.data(), r.data() }; O->process (o, 1, n, {}); for (int i = 0; i < n; ++i) big[(size_t) i] = .5f * (big[(size_t) i] + r[(size_t) i]); return big.data(); }
 // what one hit of the drum in in_ sounds like, see Hear.h

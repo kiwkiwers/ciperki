@@ -137,8 +137,8 @@ struct Tank { // three springs, each a chain of stretched all-passes inside a lo
 
 // The settings behind each effect, for every drum. In the middle, or wherever kDeepDef says, they change nothing. The order must match DEEP in ui/model.js
 enum Deep { D_RING_DROP, D_RING_EDGE, D_RING_LOW, D_DRV_PUSH, D_DRV_TONE, D_DRV_LOW, D_DRV_MIX, D_CR_A, D_CR_B, D_CR_C, D_CR_LOW, D_CR_MIX, D_SQ_ATT, D_SQ_REL, D_SQ_LOW, D_SQ_MIX, D_FL_FOLLOW, D_FL_TIME, D_FL_SLOPE,
-    D_EC_REP, D_EC_TONE, D_EC_CUT, D_EC_WIDTH, D_EC_WANDER, D_EC_SHIFT, D_RM_SIZE, D_RM_DECAY, D_RM_PRE, D_RM_TONE, D_RM_CUT, D_RM_WIDTH, D_RM_MOVE, D_SG_DECAY, D_SG_TENSION, D_SG_LENGTH, D_SG_DRIP, D_SG_TONE, D_SG_DRIVE, D_SG_WIDTH, D_SG_COUNT, kDeep };
-constexpr float kDeepDef[kDeep] = { .5f, .5f, 0, .5f, .5f, 0, 1, .5f, .5f, .5f, 0, 1, .5f, 1, 0, 1, .5f, .5f, 1, .5f, .5f, .5f, 1, 0, .5f, .35f, .35f, 0, .55f, .4f, .8f, .15f, .45f, .35f, .6f, .6f, .5f, .25f, .7f, .5f };
+    D_EC_REP, D_EC_TONE, D_EC_CUT, D_EC_WIDTH, D_EC_WANDER, D_EC_SHIFT, D_RM_SIZE, D_RM_DECAY, D_RM_PRE, D_RM_TONE, D_RM_CUT, D_RM_WIDTH, D_RM_MOVE, D_SG_DECAY, D_SG_TENSION, D_SG_LENGTH, D_SG_DRIP, D_SG_TONE, D_SG_DRIVE, D_SG_WIDTH, D_SG_COUNT, kDeep0, D_SK_SIZE = kDeep0, D_SK_SLIDE, D_SK_HOLES, D_SK_SPREAD, D_SK_END, kDeep }; // kDeep0: how many there were before version 7
+constexpr float kDeepDef[kDeep] = { .5f, .5f, 0, .5f, .5f, 0, 1, .5f, .5f, .5f, 0, 1, .5f, 1, 0, 1, .5f, .5f, 1, .5f, .5f, .5f, 1, 0, .5f, .35f, .35f, 0, .55f, .4f, .8f, .15f, .45f, .35f, .6f, .6f, .5f, .25f, .7f, .5f, .5f, .5f, 0, 0, 0 };
 
 // The Spring effect: swiezo's tank with all its controls, one for each drum that wants it.
 // A sound runs through a long chain of stretched all-passes, which let low tones through first and hold back the ones near the top: the chirp.
@@ -196,5 +196,27 @@ struct Around {
     void after (float* L, float* R, int n, float low, float mix, double dt) { float* io[2] = { L, R }; const float* k[2] = { keepL, keepR }; const float a = low > .01f ? 1 - (float) std::exp (-2 * kPi * 45 * std::exp2 (low * 3.6f) * dt) : 0; for (int c = 0; c < 2; ++c) for (int j = 0; j < n; ++j) { float y = io[c][j]; const float x = k[c][j]; if (a > 0) { dl[c] += (x - dl[c]) * a; d2[c] += (dl[c] - d2[c]) * a; wl[c] += (y - wl[c]) * a; w2[c] += (wl[c] - w2[c]) * a; y += d2[c] - w2[c]; } io[c][j] = x + (y - x) * mix; } }
 };
 
-struct DrumFx { Shaper shape; Ring ring; Drive drive; Bits bits; Codec codec; Squash squash; Donut donut; Around ar[4]; };
+// The first moments of a hit get stuck, as on a scratched CD. Then it stops dead, or carries on as if nothing had happened.
+// It keeps what the drum has played so far and reads slices of that, while the drum goes on unheard
+struct Skip {
+    static constexpr int kCap = 16384; float* bl = nullptr, *br = nullptr; bool on = false; int rec = 0, len = 0, i = 0, at = 0, k = 0, state = 0; float gl = 1, gr = 1, lv = 1, over = 0; Rng rng;
+    void start (float* buf, uint64_t seed) { bl = buf; br = buf + kCap; on = true; rec = i = k = at = state = 0; len = 0; gl = gr = lv = 1; over = 0; rng.seed (seed); }
+    static float seconds (int kind, float x) { return kind == 1 ? .0022f * std::exp2 (3.6f * x) : kind == 2 ? .006f * std::exp2 (3 * x) : .018f * std::exp2 (3 * x); }
+    static int count (int kind, float amt) { return 1 + (int) std::lround (std::pow (amt, 1.3f) * (kind == 1 ? 47 : kind == 2 ? 23 : 15)); }
+    bool busy() const { return on && state < 2; }
+    void run (float* L, float* R, int n, float amt, int kind, const float* d, float sr) { // d: size, slide, holes, spread, end
+        if (! on) return; const float slide = (d[1] - .5f) * (kind == 1 ? .16f : .6f); if (len == 0) len = size (kind, d[0], sr);
+        for (int j = 0; j < n; ++j) {
+            if (rec < kCap) { bl[rec] = L[j]; br[rec] = R[j]; ++rec; }
+            if (state == 1) { const float e = std::min (1.f, std::min ((i + 1) * .125f, (len - i) * .0416f)) * lv; const int q = at + i; const float a = q < rec ? bl[q] : 0, b = q < rec ? br[q] : 0; L[j] = a * e * gl; R[j] = b * e * gr; }
+            else if (state == 2) { over += (d[4] - over) * .004f; L[j] *= over; R[j] *= over; }
+            else if (len - i < 24) { const float e = (len - i) * .0416f; L[j] *= e; R[j] *= e; }
+            if (state < 2 && ++i >= len) { i = 0; if (++k > count (kind, amt) || amt < .003f) { state = 2; over = 0; continue; } state = 1; len = std::max (24, std::min (kCap - 1, (int) (size (kind, d[0], sr) * std::exp2 (slide * std::min (k, 24)))));
+                at = kind == 2 ? (int) (rng.uni() * std::max (0, std::min (rec - len, 6 * len))) : 0; lv = rng.uni() < d[2] ? 0 : std::max (.35f, 1 - .02f * k); const float p = rng.bi() * d[3]; gl = std::min (1.f, 1 - p); gr = std::min (1.f, 1 + p); }
+        }
+    }
+    static int size (int kind, float x, float sr) { return std::max (24, std::min (kCap - 1, (int) (seconds (kind, x) * sr))); }
+};
+
+struct DrumFx { Skip skip; Shaper shape; Ring ring; Drive drive; Bits bits; Codec codec; Squash squash; Donut donut; Around ar[4]; };
 } // namespace cip
