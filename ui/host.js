@@ -10,7 +10,7 @@ function EngineBox(mod,sr,imports,post){
  return{msg(d){const put=a=>F(e.ck_in(),a.length).set(a);
    switch(d[0]){case'pad':put(d[2]);e.ck_pad(d[1]);break;case'glob':put(d[1]);e.ck_glob();break;case'params':put(d[1]);e.ck_params(d[1].length);break;case'param':e.ck_param(d[1],d[2]);break;case'pats':put(d[1]);e.ck_pats(d[1].length);break;case'keys':e.ck_keys(d[1],d[2]);break;
     case'hit':e.ck_hit(d[1],d[2],d[3]||0);break;case'off':e.ck_off(d[1]);break;case'snip':{const x=d[1];for(let i=0;i<x.length||!i;i+=4000){const c=x.subarray(i,i+4000);put(c);e.ck_snip(x.length,d[2],i,c.length)}break}case'key':e.ck_key(d[1],d[2],d[3],d[4]);break;case'keyoff':e.ck_keyoff(d[1]);break;case'hear':put(d[1]);e.ck_pad(16);e.ck_audition(.9);break}},
-  run(L,R){const n=L.length;e.ck_process(n,0,0,0);L.set(F(e.ck_left(),n));R.set(F(e.ck_right(),n));const h=[];while(e.ck_pop())h.push(Array.from(F(e.ck_info(),104)));since+=n;if(h.length||since>sr/30){e.ck_meters();post({h,m:Array.from(F(e.ck_info(),83)),beat:e.ck_beat(),time:e.ck_time(),k:[e.ck_shown(0),e.ck_shown(1)],z:e.ck_salt()});since=0}}}}
+  run(L,R){const n=L.length;e.ck_process(n,0,0,0);L.set(F(e.ck_left(),n));R.set(F(e.ck_right(),n));const h=[];while(e.ck_pop())h.push(Array.from(F(e.ck_info(),104)));since+=n;if(h.length||since>sr/30){e.ck_meters();post({h,m:Array.from(F(e.ck_info(),99)),beat:e.ck_beat(),time:e.ck_time(),k:[e.ck_shown(0),e.ck_shown(1)],z:e.ck_salt()});since=0}}}}
 const Host=(()=>{
  const J=window.__JUCE__&&window.__JUCE__.backend,H={plugin:!!J,on:{},beat0:0,time0:0,at:performance.now(),bpm:120,running:false,daw:false,held:[0,0],salt:0};let send=()=>{},last={pads:[],glob:'',seq:'',par:null};
  H.beat=()=>H.beat0+(H.running?(performance.now()-H.at)/60000*H.bpm:0);H.time=()=>H.time0+(H.running?(performance.now()-H.at)/1000:0);
@@ -23,12 +23,12 @@ const Host=(()=>{
  H.keys=on=>{const m=[0,0];for(const k of on)m[k/24|0]|=1<<k%24;send(['keys',...m])};H.hear=(s,ch,f,q,x)=>send(['hear',flatOne(s,ch,f,q,x)]);const b64=u=>{let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t)};
  H.snip=(x,sr)=>{if(!J)return send(['snip',Float32Array.from(x),sr]);const q=new Int16Array(x.length);for(let i=0;i<x.length;i++)q[i]=clamp(x[i],-1,1)*32767;send(['snip',b64(new Uint8Array(q.buffer)),sr])};
  /* a hit as audio or a groove as MIDI, dragged out of the window (drag) or just written to disk */
- H.out=(kind,name,data,drag)=>J&&J.emitEvent('ui',['out',kind,name,kind==='midi'?b64(data):data,drag?1:0]);H.samples=(...a)=>J&&J.emitEvent('ui',['samples',...a]);H.save=j=>J&&J.emitEvent('ui',['save',j]);H.space=()=>J&&J.emitEvent('ui',['space']);H.size=z=>J&&J.emitEvent('ui',['size',z]);H.start=()=>{};
+ H.out=(kind,name,data,drag)=>J&&J.emitEvent('ui',['out',kind,name,kind==='midi'?b64(data):data,drag?1:0]);H.samples=(...a)=>J&&J.emitEvent('ui',['samples',...a]);H.save=j=>J&&J.emitEvent('ui',['save',j]);H.space=()=>J&&J.emitEvent('ui',['space']);H.size=z=>J&&J.emitEvent('ui',['size',z]);H.panel=on=>J&&J.emitEvent('ui',['panel',on?1:0]);H.start=()=>{};
  if(J){
   send=d=>J.emitEvent('ui',d);J.addEventListener('eng',got);J.addEventListener('params',l=>{for(const[i,v]of l){if(last.par)last.par[i]=v;H.on.param&&H.on.param(i,v)}});J.addEventListener('host',d=>{H.daw=d.playing;H.bpm=d.bpm;H.on.tempo&&H.on.tempo(d)});J.addEventListener('tape',l=>H.on.tape&&H.on.tape(l.map(HitInfo)));J.addEventListener('note',t=>H.on.note&&H.on.note(t));
   /* the library is a folder of files; every question gets one answer */
   let ask=0;const wait={};J.addEventListener('lib',d=>{const f=wait[d.id];delete wait[d.id];f&&f(d.data)});H.lib=async(op,...a)=>{const d=await new Promise(f=>{wait[++ask]=f;J.emitEvent('ui',['lib',ask,op,...a])});if(op!=='load')return d;try{return JSON.parse(d).data}catch(e){return null}};
-  H.boot=cb=>{let done=false;J.addEventListener('state',d=>{if(done&&!d.again)return;done=true;last={pads:[],glob:'',seq:'',par:null};cb(d.json||null,d.params||null)});J.emitEvent('ui',['ready'])};
+  H.boot=cb=>{let done=false;J.addEventListener('state',d=>{if(done&&!d.again)return;done=true;last={pads:[],glob:'',seq:'',par:null};cb(d.json||null,d.params||null,d.panel)});J.emitEvent('ui',['ready'])};
  }else{
   /* in a browser the library lives in this browser's storage */
   const L=()=>{try{return JSON.parse(localStorage.getItem('ciperki-lib'))||{}}catch(e){return{}}},W=l=>{try{localStorage.setItem('ciperki-lib',JSON.stringify(l));return true}catch(e){return false}};let mem={};

@@ -131,7 +131,7 @@ public:
     Handover<PadState> pad[kPads + 1]; Handover<Globals> glob;
     Handover<Patterns> pats; PatternPlayer player;
     bool dry = false, still = false; // no kit effects, no hit-to-hit variation (used when matching samples)
-    std::atomic<float> meter[kPads] {}, peakL { 0 }, peakR { 0 }, wheelNow { 0 }, pressNow[kPads] {}, springNow[kPads] {}, roomNow[kPads] {}, srcNow[kSlots] {}; // srcNow: where every modulator is, for the window
+    std::atomic<float> meter[kPads] {}, peakL { 0 }, peakR { 0 }, wheelNow { 0 }, pressNow[kPads] {}, springNow[kPads] {}, roomNow[kPads] {}, srcNow[kSlots] {}, srcAt[kSlots] {}; // srcNow and srcAt: how high every modulator stands, and how far along it is, for the window
     Handover<Snip> snip;
 
     Engine() { for (auto& p : param) p = 0; for (int i = 0; i < kPads; ++i) { param[i * kPP + X] = .5f; param[i * kPP + Y] = .5f; param[i * kPP + LVL] = .8f; param[i * kPP + PAN] = .5f; param[FY0 + i * kFy + Y_WIDTH] = .5f; param[FY0 + i * kFy + Y_SPACE] = .5f; } param[G_ROOM] = .28f; param[G_FIN] = .45f; prepare (48000); }
@@ -266,9 +266,23 @@ private:
         if (i >= kSlots) { live = true; return clamp01 (param[MC0 + std::min (kOwn - 1, i - kSlots)].load (std::memory_order_relaxed)); }
         const auto& g = glob.get(); const float* v = g.src[i].v; if (g.nl == 0) return rawVal (i, v, h, live); const float a = strength (i, h, live); return a == 0 ? 0 : a * rawVal (i, v, h, live);
     }
+    // how many turns an LFO has made: with the song, or since the hit (and then once, or for as long as it rings)
+    double lfoAt (int i, const float* v, const Ctx& h, bool& live) const {
+        const int md = (int) v[3]; double ph; if (md == 0) ph = (v[7] > .5f ? driftTime() * v[2] : lfoBeats() / std::max (.05f, v[2])) + warp[i];
+        else { ph = h.th * (v[7] > .5f ? v[2] : bpm / 60 / std::max (.05f, v[2])) * faster (i, h, live); if (md == 2) ph = std::min (ph, .99999); }
+        return v[4] != 0 ? ph + v[4] : ph;
+    }
+    double riseAt (int i, const float* v) const { double u = (lfoBeats() + warp[i]) / std::max (1.f, v[1]); const int md = (int) v[3]; if (md == 2) return std::max (0., std::min (1., u)); u -= std::floor (u); return md == 1 ? 1 - std::abs (2 * u - 1) : u; }
+    // how far along a modulator is, so the window can put its dot in the right place
+    float whereAt (int i, const float* v, const Ctx& h) const {
+        bool live = false; switch ((int) v[0]) {
+            case M_LFO: return (float) std::fmod (lfoAt (i, v, h, live), 4096.); case M_ENV: return (float) std::min (2., h.th / std::max (.01f, v[1]) * faster (i, h, live)); case M_DRIFT: return (float) std::fmod ((driftTime() + warp[i]) * (.1 + v[1] * 3) + v[2], 8192.);
+            case M_STEPS: { const int n = std::min (16, std::max (1, (int) v[1])), k = ((int) h.n - 1) / std::max (1, (int) v[18]); return (float) ((k % n + n) % n); } case M_RISE: return (float) riseAt (i, v);
+            case M_BAR: { const int b = std::min (16, std::max (1, (int) v[2])); double x = std::fmod ((double) h.bar, b); if (x < 0) x += b; return (float) (x / b); } default: return h.n; }
+    }
     float rawVal (int i, const float* v, const Ctx& h, bool& live) const {
         switch ((int) v[0]) {
-            case M_LFO: { live = true; const int md = (int) v[3]; double ph; if (md == 0) ph = (v[7] > .5f ? driftTime() * v[2] : lfoBeats() / std::max (.05f, v[2])) + warp[i]; else { ph = h.th * (v[7] > .5f ? v[2] : bpm / 60 / std::max (.05f, v[2])) * faster (i, h, live); if (md == 2) ph = std::min (ph, .99999); } if (v[4] != 0) ph += v[4]; return wave (v, ph, v[5] + (md ? h.n * 17 : 0)); }
+            case M_LFO: { live = true; return wave (v, lfoAt (i, v, h, live), v[5] + (v[3] > .5f ? h.n * 17 : 0)); }
             case M_ENV: { live = true; const float x = (float) (h.th / std::max (.01f, v[1])) * faster (i, h, live); const int n = std::min (12, std::max (1, (int) v[2])); const float* q = v + 3; if (x <= 0) return q[1]; for (int k = 1; k < n; ++k) if (x <= q[k * 2]) return mixf (q[k * 2 - 1], q[k * 2 + 1], (x - q[k * 2 - 2]) / std::max (.001f, q[k * 2] - q[k * 2 - 2])); return q[n * 2 - 1]; }
             case M_DRIFT: { live = true; const double x = (driftTime() + warp[i]) * (.1 + v[1] * 3) + v[2], k = std::floor (x), f = x - k; const float u = (float) (f * f * (3 - 2 * f)); return mixf (hash01 ((float) std::fmod (k, 8192.)), hash01 ((float) std::fmod (k + 1, 8192.)), u) * 2 - 1; }
             case M_STEPS: { const int n = std::min (16, std::max (1, (int) v[1])), e = std::max (1, (int) v[18]), k = ((int) h.n - 1) / e; return v[2 + (k % n + n) % n]; }
@@ -278,7 +292,7 @@ private:
             case M_WHEEL: live = true; return slotS[i];
             case M_PACE: { const float x = h.gap / std::max (.02f, v[1]); return curve (v[3] > .5f ? x : 1 - x, v[2]); }
             case M_DICE: return h.dice ? h.dice[i] : 0;
-            case M_RISE: { live = true; double u = (lfoBeats() + warp[i]) / std::max (1.f, v[1]); const int md = (int) v[3]; if (md == 2) u = std::max (0., std::min (1., u)); else { u -= std::floor (u); if (md == 1) u = 1 - std::abs (2 * u - 1); } return curve ((float) u, v[2]); }
+            case M_RISE: live = true; return curve ((float) riseAt (i, v), v[2]);
             case M_MAP: { live = true; const int w = (int) v[1]; return w == 0 ? h.mx : w == 1 ? 1 - h.my : clamp01 (2 * std::sqrt ((h.mx - .5f) * (h.mx - .5f) + (h.my - .5f) * (h.my - .5f))); }
             case M_BAR: { const int b = std::min (16, std::max (1, (int) v[2])); double x = std::fmod ((double) h.bar, b); if (x < 0) x += b; if (v[1] > .5f) return (float) (x / b); const int q = (int) std::lround (x * 4) % (b * 4); return q == 0 ? 1.f : b % 2 == 0 && q == b * 2 ? .75f : q % 4 == 0 ? .5f : q % 2 == 0 ? .25f : 0.f; }
             default: return 0;
@@ -288,11 +302,11 @@ private:
     Ctx lastCtx() const { const Voice& v = voice[lastHit]; Ctx h { v.cn, v.cgap, v.vel, std::max (0., now - rt[lastHit].last), lastHit }; h.mx = v.mx; h.my = v.my; h.bar = v.barAt; h.dice = v.dice; return h; }
     // once every 32 samples: what other modulators push along, what follows another track, and what moves the bars of the whole kit
     void motion() {
-        const auto& g = glob.get(); const double sec = kBlk * dt; const Ctx h = lastCtx(); bool live = false, wheel = false; { const float k = 1 - (float) std::exp (-sec / .004); sideS = std::max (sidePk, 0.f); (void) k; sidePk = 0; }
+        const auto& g = glob.get(); const double sec = kBlk * dt; const Ctx h = lastCtx(); bool live = false, wheel = false; sideS = sidePk; sidePk = 0;
         for (int i = 0; i < kSlots; ++i) { const float* v = g.src[i].v; const int kind = (int) v[0]; if (kind == M_WHEEL) { slotS[i] += (wheelT - slotS[i]) * (float) (1 - std::exp (-sec / (.004 + 1.2 * v[1] * v[1]))); if (! wheel) { wheel = true; wheelNow.store (slotS[i], std::memory_order_relaxed); } } else if (kind == M_FOLLOW && (int) v[1] == 17) { const float x = std::min (1.f, sideS * 1.4f); slotS[i] = x > slotS[i] ? slotS[i] + (x - slotS[i]) * .5f : slotS[i] * (float) std::exp (-sec / (.03 + v[2] * .7)); }
             if (g.nl && (kind == M_LFO || kind == M_DRIFT || kind == M_RISE)) { bool any = false; for (int k = 0; k < g.nl; ++k) any |= g.links[k].to == i && g.links[k].what == 0; if (! any) warp[i] = 0; else { const double f = faster (i, h, live) - 1; warp[i] += f * (kind == M_DRIFT ? sec : kind == M_RISE ? sec * bpm / 60 : v[7] > .5f ? sec * v[2] : sec * bpm / 60 / std::max (.05f, v[2])); } } }
         for (auto& a : kitAdd) a = 0; for (int k = 0; k < g.nl; ++k) if (const int t = g.links[k].to - kToKit; t >= 0 && t < 4) kitAdd[t] += g.links[k].a * srcVal (g.links[k].s, h, live);
-        if ((++srcTick & 7) == 0) for (int i = 0; i < kSlots; ++i) srcNow[i].store (g.src[i].kind() ? srcVal (i, h, live) : 0.f, std::memory_order_relaxed);
+        if ((++srcTick & 7) == 0) for (int i = 0; i < kSlots; ++i) { const bool on = g.src[i].kind() != M_NONE; srcNow[i].store (on ? srcVal (i, h, live) : 0.f, std::memory_order_relaxed); srcAt[i].store (on ? whereAt (i, g.src[i].v, h) : 0.f, std::memory_order_relaxed); }
     }
     void rollDice (Voice& v, uint64_t seed) { // a new value for this hit, or one of the last few again
         const auto& g = glob.get(); for (int i = 0; i < kSlots; ++i) { const float* q = g.src[i].v; if ((int) q[0] != M_DICE) { v.dice[i] = 0; continue; } Rng r; r.seed (seed * 31 + (uint64_t) (i * 7919 + 13)); const float nw = r.uni(), luck_ = r.uni(); const int L = std::min (16, std::max (0, (int) q[2])); float x = nw; if (L > 0) { const int at = (((int) v.cn - 1) % L + L) % L; auto& seen = rolled[i][v.pi]; float& c = ring[i][v.pi][at]; if (! (seen >> at & 1) || luck_ > q[3]) { c = nw; seen = (uint16_t) (seen | 1u << at); } x = c; } const int lv = (int) q[1]; if (lv > 1) x = std::min (1.f, std::floor (x * lv) / (lv - 1)); v.dice[i] = x * 2 - 1; } }
