@@ -21,14 +21,16 @@ CiperkiEditor::CiperkiEditor (CiperkiProcessor& p) : AudioProcessorEditor (p), p
 {
     setOpaque (true); version = proc.stateVersion; const auto o = options (*this);
     if (Web::areOptionsSupported (o)) { web = std::make_unique<Web> (o); addAndMakeVisible (*web); web->goToURL (Web::getResourceProviderRoot()); }
-    shape.setSizeLimits (kW * 6 / 10, kH * 6 / 10, kW * 22 / 10, kH * 22 / 10); shape.setFixedAspectRatio ((double) kW / kH); setConstrainer (&shape); setResizable (true, true);
-    float z = proc.windowScale;
-    // never open taller or wider than the screen, with room left for the DAW's title bar
-    if (const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) z = juce::jmax (0.6f, juce::jmin (z, d->userBounds.getWidth() * 0.96f / kW, (d->userBounds.getHeight() - 70.0f) / kH));
-    setSize (juce::roundToInt (kW * z), juce::roundToInt (kH * z)); proc.windowOpen = true; startTimerHz (60);
+    setConstrainer (&shape); setResizable (true, true); fit (proc.windowScale); proc.windowOpen = true; startTimerHz (60);
 }
-CiperkiEditor::~CiperkiEditor() { stopTimer(); proc.engine->player.ui = 0; proc.windowOpen = false; for (int i = 0; i < cip::kParams; ++i) if (gesture[(size_t) i]) proc.getParameters()[i]->endChangeGesture(); }
-void CiperkiEditor::resized() { if (web) web->setBounds (getLocalBounds()); proc.windowScale = (float) getWidth() / kW; }
+void CiperkiEditor::fit (float z)
+{
+    // never taller or wider than the screen, with room left for the DAW's title bar
+    const int w = wide(); if (const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) z = juce::jmax (0.6f, juce::jmin (z, (float) d->userBounds.getWidth() * 0.96f / (float) w, ((float) d->userBounds.getHeight() - 70.0f) / kH));
+    shape.setFixedAspectRatio (0); shape.setSizeLimits (w * 6 / 10, kH * 6 / 10, w * 22 / 10, kH * 22 / 10); shape.setFixedAspectRatio ((double) w / kH); setSize (juce::roundToInt ((float) w * z), juce::roundToInt (kH * z));
+}
+CiperkiEditor::~CiperkiEditor() { stopTimer(); proc.engine->player.ui = 0; proc.windowOpen = false; for (int i = 0; i < cip::kParams; ++i) if (gesture[(size_t) i]) proc.touch (i, false); }
+void CiperkiEditor::resized() { if (web) web->setBounds (getLocalBounds()); proc.windowScale = (float) getWidth() / (float) wide(); }
 void CiperkiEditor::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colour (0xff3b3d4b)); if (web) return; g.setColour (juce::Colours::white); g.setFont (juce::FontOptions (18.0f));
@@ -55,7 +57,7 @@ static std::vector<float> numbers (const var& v) { std::vector<float> f; if (aut
 void CiperkiEditor::fromUi (const var& v)
 {
     const auto* a = v.getArray(); if (a == nullptr || a->isEmpty()) return; const auto k = a->getReference (0).toString(); const auto at = [a] (int i) -> var { return i < a->size() ? a->getReference (i) : var(); }; const auto num = [&at] (int i) { return (float) (double) at (i); };
-    if (k == "param") { const int i = (int) at (1); if (i < 0 || i >= cip::kParams) return; auto& g = gesture[(size_t) i]; if (! g) proc.getParameters()[i]->beginChangeGesture(); g = juce::Time::getMillisecondCounter() | 1u; shown[(size_t) i] = num (2); proc.setParam (i, num (2)); }
+    if (k == "param") { const int i = (int) at (1); if (i < 0 || i >= cip::kParams) return; auto& g = gesture[(size_t) i]; if (! g) proc.touch (i, true); g = juce::Time::getMillisecondCounter() | 1u; shown[(size_t) i] = num (2); proc.setParam (i, num (2)); }
     else if (k == "pad") proc.setPad (juce::jlimit (0, 15, (int) at (1)), numbers (at (2)));
     else if (k == "glob") proc.setGlobals (numbers (at (1)));
     else if (k == "params") { const auto f = numbers (at (1)); for (int i = 0; i < std::min ((int) f.size(), (int) cip::kParams); ++i) { shown[(size_t) i] = f[(size_t) i]; if (std::abs (proc.getParam (i) - f[(size_t) i]) > 1.0e-4f) proc.setParam (i, f[(size_t) i]); } }
@@ -71,14 +73,15 @@ void CiperkiEditor::fromUi (const var& v)
     else if (k == "lib") { auto* o = new juce::DynamicObject(); const auto q = at (2).toString(); juce::Array<var> rest; for (int i = 3; i < a->size(); ++i) rest.add (a->getReference (i)); o->setProperty ("id", at (1)); o->setProperty ("data", Library::answer (q, rest)); web->emitEventIfBrowserIsVisible ("lib", var (o)); }
     else if (k == "out") sendOut (at (1).toString(), at (2).toString(), at (3), (int) at (4) != 0);
     else if (k == "save") proc.setJson (at (1).toString());
-    else if (k == "size") { const float z = juce::jlimit (0.6f, 2.2f, num (1)); setSize (juce::roundToInt (kW * z), juce::roundToInt (kH * z)); }
+    else if (k == "size") { const float z = juce::jlimit (0.6f, 2.2f, num (1)); before = 0; shape.setFixedAspectRatio ((double) wide() / kH); setSize (juce::roundToInt ((float) wide() * z), juce::roundToInt (kH * z)); }
+    else if (k == "panel") { const bool on = (int) at (1) != 0; if (on != proc.panelOpen) { const float z = proc.windowScale; proc.panelOpen = on; if (on) { fit (z); before = proc.windowScale < z - 0.004f ? z : 0; } else { fit (before > 0 ? before : z); before = 0; } } }
     else if (k == "space") passSpaceToHost (getWindowHandle());
     else if (k == "ready") { ready = true; sendState (false); juce::Array<var> l; for (auto& h : proc.lastHits()) l.add (pack (h)); if (! l.isEmpty()) web->emitEventIfBrowserIsVisible ("tape", l); }
 }
 
 var CiperkiEditor::pack (const cip::HitInfo& h)
 {
-    juce::Array<var> f; f.ensureStorageAllocated (100); for (float x : { (float) h.pad, h.vel, h.x, h.y, h.dur, h.fromX, h.fromY, h.n }) f.add (x); const auto* q = reinterpret_cast<const float*> (&h.s); for (int i = 0; i < cip::kSnd; ++i) f.add (q[i]); f.add (h.semis); f.add (h.flt); f.add (h.res); for (float x : h.fx) f.add (x); for (float x : h.cl) f.add (x); return f;
+    juce::Array<var> f; f.ensureStorageAllocated (104); for (float x : { (float) h.pad, h.vel, h.x, h.y, h.dur, h.fromX, h.fromY, h.n }) f.add (x); const auto* q = reinterpret_cast<const float*> (&h.s); for (int i = 0; i < cip::kSnd; ++i) f.add (q[i]); f.add (h.semis); f.add (h.flt); f.add (h.res); for (float x : h.fx) f.add (x); for (float x : h.cl) f.add (x); f.add (h.skip); return f;
 }
 
 // A hit as WAV or a groove as MIDI. Files stay in Documents/ciperki, because Live keeps pointing at the file it was given.
@@ -97,17 +100,17 @@ void CiperkiEditor::sendOut (const String& kind, const String& name, const var& 
 
 void CiperkiEditor::sendState (bool again)
 {
-    juce::Array<var> p; for (int i = 0; i < cip::kParams; ++i) p.add (shown[(size_t) i] = proc.getParam (i)); auto* o = new juce::DynamicObject(); o->setProperty ("json", proc.getJson()); o->setProperty ("params", p); o->setProperty ("again", again); web->emitEventIfBrowserIsVisible ("state", var (o)); bpm = -1;
+    juce::Array<var> p; for (int i = 0; i < cip::kParams; ++i) p.add (shown[(size_t) i] = proc.getParam (i)); auto* o = new juce::DynamicObject(); o->setProperty ("json", proc.getJson()); o->setProperty ("params", p); o->setProperty ("again", again); o->setProperty ("panel", proc.panelOpen.load()); web->emitEventIfBrowserIsVisible ("state", var (o)); bpm = -1;
 }
 
 void CiperkiEditor::timerCallback()
 {
-    const auto now = juce::Time::getMillisecondCounter(); for (int i = 0; i < cip::kParams; ++i) if (auto& g = gesture[(size_t) i]; g && now - g > 350) { g = 0; proc.getParameters()[i]->endChangeGesture(); }
+    const auto now = juce::Time::getMillisecondCounter(); for (int i = 0; i < cip::kParams; ++i) if (auto& g = gesture[(size_t) i]; g && now - g > 350) { g = 0; proc.touch (i, false); }
     if (! web || ! ready) return; ++tick; auto& e = *proc.engine;
     if (const int s = proc.stateVersion; s != version) { version = s; sendState (true); }
 
     juce::Array<var> hits; for (auto& h : proc.takeHits()) hits.add (pack (h));
-    if (! hits.isEmpty() || tick % 2 == 0) { juce::Array<var> m; for (auto& x : e.meter) m.add (x.load()); m.add (e.peakL.load()); m.add (e.peakR.load()); m.add (e.wheelNow.load()); for (auto& x : e.pressNow) m.add (x.load()); for (auto& x : e.springNow) m.add (x.load()); for (auto& x : e.roomNow) m.add (x.load()); auto* o = new juce::DynamicObject(); o->setProperty ("h", hits); o->setProperty ("m", m); o->setProperty ("beat", e.beatNow()); o->setProperty ("time", e.timeNow()); const auto held = e.player.shown.load(); o->setProperty ("k", juce::Array<var> { (int) (held & 0xffffff), (int) (held >> 24) }); o->setProperty ("z", e.player.salt.load()); web->emitEventIfBrowserIsVisible ("eng", var (o)); }
+    if (! hits.isEmpty() || tick % 2 == 0) { juce::Array<var> m; for (auto& x : e.meter) m.add (x.load()); m.add (e.peakL.load()); m.add (e.peakR.load()); m.add (e.wheelNow.load()); for (auto& x : e.pressNow) m.add (x.load()); for (auto& x : e.springNow) m.add (x.load()); for (auto& x : e.roomNow) m.add (x.load()); for (auto& x : e.srcNow) m.add (x.load()); for (auto& x : e.srcAt) m.add (x.load()); auto* o = new juce::DynamicObject(); o->setProperty ("h", hits); o->setProperty ("m", m); o->setProperty ("beat", e.beatNow()); o->setProperty ("time", e.timeNow()); const auto held = e.player.shown.load(); o->setProperty ("k", juce::Array<var> { (int) (held & 0xffffff), (int) (held >> 24) }); o->setProperty ("z", e.player.salt.load()); web->emitEventIfBrowserIsVisible ("eng", var (o)); }
     if (tick % 2) return;
     if (const int d = proc.exported, all = proc.toExport; d != lastExported) { lastExported = d; web->emitEventIfBrowserIsVisible ("note", d < all ? "Writing " + String (d) + " of " + String (all) + " samples." : "Saved " + String (all) + " samples in Documents, ciperki, Samples, " + proc.exportName + "."); }
     juce::Array<var> changed; for (int i = 0; i < cip::kParams; ++i) { const float x = proc.getParam (i); if (! gesture[(size_t) i] && std::abs (x - shown[(size_t) i]) > 5.0e-4f) { shown[(size_t) i] = x; changed.add (juce::Array<var> { i, x }); } } if (! changed.isEmpty()) web->emitEventIfBrowserIsVisible ("params", changed);

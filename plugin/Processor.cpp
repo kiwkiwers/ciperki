@@ -6,7 +6,7 @@ using juce::String;
 
 juce::AudioProcessor::BusesProperties CiperkiProcessor::makeBuses()
 {
-    auto b = BusesProperties().withOutput ("Main", juce::AudioChannelSet::stereo(), true);
+    auto b = BusesProperties().withInput ("Follow", juce::AudioChannelSet::stereo(), false).withOutput ("Main", juce::AudioChannelSet::stereo(), true); // the input is only listened to, by a modulator that follows another track
     static const char* drums[] = { "Kick", "Sub", "Snare", "Clap", "Hat", "Open", "Shaker", "Rim", "Lo tom", "Hi tom", "Conga", "Wood", "Bell", "Cymbal", "Zap", "Glass" }; // the layout every kit shares
     for (int i = 1; i < cip::kOuts; ++i) b = b.withOutput ("Out " + String (i) + " " + drums[i - 1], juce::AudioChannelSet::stereo(), false);
     return b;
@@ -67,6 +67,12 @@ CiperkiProcessor::CiperkiProcessor() : AudioProcessor (makeBuses())
       for (int d = 0; d < cip::kPads; ++d) { auto p = std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "d" + String (d + 1) + "_simplify", 6 }, "Drum " + String (d + 1) + " Simplify", juce::NormalisableRange<float> (-1, 1), 0.0f, simple); params[(size_t) (cip::SM0 + d)] = p.get(); group->addChild (std::move (p)); }
       addParameterGroup (std::move (group)); }
 
+    // added in 0.7, after everything else: Skip for every drum, and the four bars of the panel that move whatever they are connected to
+    { auto group = std::make_unique<juce::AudioProcessorParameterGroup> ("skip", "Skip", " ");
+      for (int d = 0; d < cip::kPads; ++d) { auto p = std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "d" + String (d + 1) + "_skip", 7 }, "Drum " + String (d + 1) + " Skip", juce::NormalisableRange<float> (0, 1), 0.0f, pct); params[(size_t) (cip::SK0 + d)] = p.get(); group->addChild (std::move (p)); }
+      addParameterGroup (std::move (group)); }
+    for (int k = 0; k < cip::kOwn; ++k) { auto* p = new juce::AudioParameterFloat (juce::ParameterID { "own" + String (k + 1), 7 }, "Your bar " + String (k + 1), juce::NormalisableRange<float> (0, 1), 0.0f, pct); params[(size_t) (cip::MC0 + k)] = p; addParameter (p); }
+
     // start with a playable kit, even if the window is never opened: the user's own if they chose one
     std::vector<float> f; if (! Library::startKit (json, f)) { json = String::fromUTF8 (data::default_json, data::default_jsonSize); f.resize ((size_t) data::default_binSize / sizeof (float)); std::memcpy (f.data(), data::default_bin, f.size() * sizeof (float)); }
     apply (f, true, layoutOf (f)); startTimerHz (8);
@@ -85,49 +91,55 @@ void CiperkiProcessor::setJson (const String& s) { { const juce::ScopedLock l (l
 
 // Which version wrote these numbers? Since version 4 the patterns at the end start with a mark. Before that a groove stood there, which says how long the whole thing should be
 static constexpr float kPatMark = -4.0f;
-struct Layout { int pad, glob, par; }; static constexpr Layout kLayouts[6] = { { cip::kPadFlat1, cip::kGlobFlat1, cip::kParams1 }, { cip::kPadFlat2, cip::kGlobFlat, cip::kParams2 }, { cip::kPadFlat3, cip::kGlobFlat, cip::kParams4 }, { cip::kPadFlat4, cip::kGlobFlat, cip::kParams4 }, { cip::kPadFlat5, cip::kGlobFlat, cip::kParams5 }, { cip::kPadFlat, cip::kGlobFlat, cip::kParams } };
+struct Layout { int pad, glob, par; }; static constexpr Layout kLayouts[7] = { { cip::kPadFlat1, cip::kGlobFlat1, cip::kParams1 }, { cip::kPadFlat2, cip::kGlobFlat2, cip::kParams2 }, { cip::kPadFlat3, cip::kGlobFlat2, cip::kParams4 }, { cip::kPadFlat4, cip::kGlobFlat2, cip::kParams4 }, { cip::kPadFlat5, cip::kGlobFlat2, cip::kParams5 }, { cip::kPadFlat6, cip::kGlobFlat2, cip::kParams6 }, { cip::kPadFlat, cip::kGlobFlat, cip::kParams } };
 int CiperkiProcessor::layoutOf (const std::vector<float>& f)
 {
-    const auto end = [] (int v) { const auto& l = kLayouts[v - 1]; return (size_t) (cip::kPads * l.pad + l.glob + l.par); }; for (int v = 6; v > 3; --v) if (f.size() > end (v) && f[end (v)] == kPatMark) return v;
+    const auto end = [] (int v) { const auto& l = kLayouts[v - 1]; return (size_t) (cip::kPads * l.pad + l.glob + l.par); }; for (int v = 7; v > 3; --v) if (f.size() > end (v) && f[end (v)] == kPatMark) return v;
     for (int v = 3; v > 0; --v) if (const auto at = end (v); f.size() >= at + 2 && f.size() == at + 2 + 3 * (size_t) juce::jlimit (0, 4096, (int) f[at])) return v;
     return 5;
 }
 void CiperkiProcessor::apply (const std::vector<float>& f, bool withParams, int version)
 {
-    const auto& l = kLayouts[juce::jlimit (1, 6, version) - 1]; std::vector<std::vector<float>> drums;
+    const auto& l = kLayouts[juce::jlimit (1, 7, version) - 1]; std::vector<std::vector<float>> drums;
     size_t at = 0; const auto take = [&] (size_t n) { std::vector<float> v; if (at + n <= f.size()) v.assign (f.begin() + (long) at, f.begin() + (long) (at + n)); at += n; return v; };
     for (int i = 0; i < cip::kPads; ++i) { auto p = cip::upgradePad (take ((size_t) l.pad)); setPad (i, p); drums.push_back (std::move (p)); }
-    auto g = take ((size_t) l.glob); if (! g.empty()) g.resize ((size_t) cip::kGlobFlat, 0.0f); setGlobals (g); auto pv = take ((size_t) l.par); if (version < 6 && ! pv.empty()) pv = cip::upgradeParams (pv, drums); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
+    setGlobals (cip::upgradeGlob (take ((size_t) l.glob))); auto pv = take ((size_t) l.par); if (version < 7 && ! pv.empty()) pv = cip::upgradeParams (pv, drums); if (withParams && pv.size() == (size_t) cip::kParams) for (int i = 0; i < cip::kParams; ++i) { auto* p = params[(size_t) i]; p->setValueNotifyingHost (p->convertTo0to1 (p->range.snapToLegalValue (pv[(size_t) i]))); }
     std::vector<float> pat; if (version >= 4 && at < f.size() && f[at] == kPatMark) pat.assign (f.begin() + (long) at + 1, f.end()); setPatterns (pat); // the groove of an older project becomes a pattern when its window opens
 }
 std::vector<float> CiperkiProcessor::collect() const
 {
     std::vector<float> f; for (auto& p : pads) f.insert (f.end(), p.begin(), p.end()); f.insert (f.end(), globals.begin(), globals.end()); for (auto* p : params) f.push_back (p->get()); f.push_back (kPatMark); f.insert (f.end(), patterns.begin(), patterns.end()); return f;
 }
-static constexpr int kMagic1 = 0x43495031, kMagic = 0x43495036; // "CIP1" to "CIP6", one per layout
+static constexpr int kMagic1 = 0x43495031, kMagic = 0x43495037; // "CIP1" to "CIP7", one per layout
 void CiperkiProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
-    const juce::ScopedLock l (lock); juce::MemoryOutputStream o (dest, false); o.writeInt (kMagic); o.writeFloat (windowScale); o.writeString (json); const auto f = collect(); o.writeInt ((int) f.size()); for (float v : f) o.writeFloat (v);
+    const juce::ScopedLock l (lock); juce::MemoryOutputStream o (dest, false); o.writeInt (kMagic); o.writeFloat (windowScale); o.writeInt (panelOpen ? 1 : 0); o.writeString (json); const auto f = collect(); o.writeInt ((int) f.size()); for (float v : f) o.writeFloat (v);
 }
 void CiperkiProcessor::setStateInformation (const void* d, int size)
 {
-    juce::MemoryInputStream in (d, (size_t) size, false); const int magic = in.readInt(); if (magic < kMagic1 || magic > kMagic) return; windowScale = juce::jlimit (0.5f, 2.5f, in.readFloat()); const auto s = in.readString(); const int n = in.readInt(); if (n < 0 || n > 60000 || in.getNumBytesRemaining() < (juce::int64) n * 4) return;
+    juce::MemoryInputStream in (d, (size_t) size, false); const int magic = in.readInt(); if (magic < kMagic1 || magic > kMagic) return; windowScale = juce::jlimit (0.5f, 2.5f, in.readFloat()); if (magic == kMagic) panelOpen = in.readInt() == 1; const auto s = in.readString(); const int n = in.readInt(); if (n < 0 || n > 60000 || in.getNumBytesRemaining() < (juce::int64) n * 4) return;
     std::vector<float> f ((size_t) n); for (auto& v : f) { v = in.readFloat(); if (! std::isfinite (v)) v = 0; } { const juce::ScopedLock l (lock); json = s; } apply (f, true, magic - kMagic1 + 1); ++stateVersion;
 }
 
 // ───────── audio ─────────
-void CiperkiProcessor::prepareToPlay (double rate, int) { engine->prepare (rate); }
+void CiperkiProcessor::prepareToPlay (double rate, int block) { side.assign ((size_t) juce::jmax (block, 4096), 0.0f); engine->prepare (rate); }
 bool CiperkiProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 {
     if (l.getMainOutputChannelSet() != juce::AudioChannelSet::stereo()) return false;
     for (int i = 1; i < l.outputBuses.size(); ++i) if (! l.outputBuses[i].isDisabled() && l.outputBuses[i] != juce::AudioChannelSet::stereo()) return false;
-    return l.inputBuses.isEmpty();
+    return l.inputBuses.isEmpty() || (l.inputBuses.size() == 1 && (l.inputBuses[0].isDisabled() || l.inputBuses[0] == juce::AudioChannelSet::stereo() || l.inputBuses[0] == juce::AudioChannelSet::mono()));
 }
 void CiperkiProcessor::push (const UiEvent& e) { const auto w = fifo.write (1); if (w.blockSize1 > 0) events[(size_t) w.startIndex1] = e; else if (w.blockSize2 > 0) events[(size_t) w.startIndex2] = e; }
 
 void CiperkiProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
-    const juce::ScopedNoDenormals noDenormals; const int n = buffer.getNumSamples(); buffer.clear(); if (n == 0 || buffer.getNumChannels() < 2) return;
+    const juce::ScopedNoDenormals noDenormals; const int n = buffer.getNumSamples();
+    // another track, for a modulator that follows it. It has to be read first, because the outputs share its memory
+    const float* follow = nullptr; if (const auto* in = getBusCount (true) > 0 ? getBus (true, 0) : nullptr; in != nullptr && in->isEnabled() && n <= (int) side.size())
+    {
+        const int c = getChannelIndexInProcessBlockBuffer (true, 0, 0), k = std::min (2, in->getNumberOfChannels()); if (k > 0 && c >= 0 && c + k <= buffer.getNumChannels()) { const float *a = buffer.getReadPointer (c), *b = buffer.getReadPointer (c + k - 1); for (int i = 0; i < n; ++i) side[(size_t) i] = 0.5f * (a[i] + b[i]); follow = side.data(); }
+    }
+    buffer.clear(); if (n == 0 || buffer.getNumChannels() < 2) return;
     for (int i = 0; i < cip::kParams; ++i) engine->param[i].store (params[(size_t) i]->get(), std::memory_order_relaxed);
 
     cip::Transport t; if (auto* ph = getPlayHead()) if (const auto pos = ph->getPosition()) { t.playing = pos->getIsPlaying() && pos->getPpqPosition().hasValue(); t.ppq = pos->getPpqPosition().orFallback (0.0); t.bpm = pos->getBpm().orFallback (0.0); }
@@ -138,7 +150,7 @@ void CiperkiProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     std::array<float*, cip::kOuts * 2> out {}; const auto render = [&] (int from, int to)
     {
         if (to <= from) return; int buses = 0; for (int b = 0; b < std::min ((int) cip::kOuts, getBusCount (false)); ++b) { const auto* bus = getBus (false, b); const bool on = bus->isEnabled() && bus->getNumberOfChannels() == 2; const int c = on ? getChannelIndexInProcessBlockBuffer (false, b, 0) : -1; const bool ok = on && c + 1 < buffer.getNumChannels(); out[(size_t) b * 2] = ok ? buffer.getWritePointer (c, from) : nullptr; out[(size_t) b * 2 + 1] = ok ? buffer.getWritePointer (c + 1, from) : nullptr; buses = b + 1; }
-        auto tr = t; tr.ppq += from / getSampleRate() * tr.bpm / 60.0; engine->process (out.data(), buses, to - from, tr);
+        auto tr = t; tr.ppq += from / getSampleRate() * tr.bpm / 60.0; engine->process (out.data(), buses, to - from, tr, follow != nullptr ? follow + from : nullptr);
     };
     int pos = 0; for (const auto m : midi)
     {
