@@ -139,4 +139,21 @@ function partsOfW(w){const o={},q=w[5];if(typeof q==='string'){const tuned=q[0]=
 const pitchOf=p=>{const c=p.c;return c.boom*1.1>=c.body?FB(c.bp):F0(c.p)};
 /* the drums for a rhythm: the usual ones, unless you chose others. If a kit turned their pitches around, they swap so that low stays low */
 function castOf(w,pads,own={}){const r=Object.keys(partsOfW(w)),o={};r.forEach(k=>o[k]=own[k]??ROLE[k][1]);for(const fam of[['D','T'],['D','Y'],['L','M','H','O','S']]){const f=fam.filter(k=>k in o&&own[k]===undefined);if(f.length<2)continue;const q=f.map(k=>o[k]).sort((a,b)=>pitchOf(pads[a])-pitchOf(pads[b]));f.forEach((k,i)=>o[k]=q[i])}return o}
-if(typeof module!=='undefined')Object.assign(module.exports,{WORLD,TEMPO,TSRC,tempoText,fitTo,offBy,TAGS,SRC,ROLE,RATE,partsOfW,castOf,pitchOf});
+/* Lilt: how long each step really lasts where a rhythm comes from. per: after how many beats it comes round again. d: how the steps share that time.
+   at: what the same steps are on paper, if they are not all equal. of: the rhythms it belongs to; the rest can only be borrowed.
+   Only what somebody measured is here. A rhythm without a measurement gets no lilt of its own */
+const POLAK='measured by R. Polak, Music Theory Online, 2010',CARAT='from the recording that comes with the carat toolbox by M. Rocamora, L. Jure and others';
+const LILT=[
+ {id:'samba',n:'Samba',per:1,d:[.262,.174,.232,.332],of:['Samba','Batucada'],i:'The third and fourth sixteenths come early, so the last one hangs.',s:'measured for ciperki on 212 strokes of a tamborim, '+CARAT},
+ {id:'candombe',n:'Candombe',per:1,d:[.246,.234,.233,.287],of:['Candombe'],i:'The small drum leans forward, and the end of every beat stretches a little.',s:'measured for ciperki on 1,280 strokes of the small drum, '+CARAT},
+ {id:'sunu',n:'Sunu',per:1,d:[.19,.25,.3,.26],of:['Sunu'],i:'The first sixteenth is short and the third is long, so the second and third strokes come early.',s:POLAK},
+ {id:'kalamatianos',n:'Kalamatianos',per:3.5,at:[1.5,1,1],d:[3,2.01,2.19],of:['Kalamatianos'],i:'The last of its three steps is stretched a little.',s:'measured by D. Goldberg, 2015'},
+ {id:'mazurka',n:'Mazurka and waltz',per:3,d:[.28,.4,.32],of:['Mazurka'],i:'The second beat comes early and lasts longest.',s:'measured by M. Ohriner in recordings of Chopin’s mazurkas, Music Theory Online, 2012'},
+ {id:'telespringar',n:'Telespringar',per:3,d:[.38,.34,.28],i:'A dance from Telemark in Norway, in three: long, medium, short.',s:'measured by M. R. Haugen'},
+ {id:'suku',n:'Suku',per:1,d:[.22,.34,.44],i:'From Mali, in threes: short, medium, long.',s:POLAK},{id:'manjanin',n:'Manjanin',per:1,d:[.27,.33,.4],i:'From Mali, in threes that grow.',s:POLAK},
+ {id:'sumalen',n:'Sumalen',per:1,d:[.4,.3,.3],i:'From Mali, in threes with a long first one.',s:POLAK},{id:'woloso',n:'Woloso-dòn',per:1,d:[.54,.46],i:'From Mali, in twos: the first a touch longer.',s:POLAK}];
+for(const L of LILT){const cum=a=>{const t=a.reduce((x,y)=>x+y);let c=0;return[0,...a.map(v=>+((c+=v)/t*L.per).toFixed(5))]};L.to=cum(L.d);L.from=cum(L.at||L.d.map(()=>1))}
+const EVEN={Gahu:'Its timing was measured, and it really is even'};
+/* the lilt a pattern plays with: its own, a borrowed one, or none */
+const ownLilt=n=>LILT.find(L=>L.of?.includes(n))||null,liltOf=p=>p.lilt?p.lilt==='own'?ownLilt(p.wn||p.n):LILT.find(L=>L.id===p.lilt)||null:null;
+if(typeof module!=='undefined')Object.assign(module.exports,{LILT,EVEN,ownLilt,liltOf,WORLD,TEMPO,TSRC,tempoText,fitTo,offBy,TAGS,SRC,ROLE,RATE,partsOfW,castOf,pitchOf});
