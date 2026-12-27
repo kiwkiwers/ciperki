@@ -2,7 +2,7 @@ name: Windows build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', '.github/drag-test.ps1']
+    paths-ignore: ['**.md', '.github/*.ps1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,6 +58,11 @@ jobs:
           [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Left, $s.Top, 0, 0, $b.Size)
           $b.Save("$PWD\window.png")
           Stop-Process $app
+      - name: Open the Motion panel
+        id: panel
+        continue-on-error: true
+        timeout-minutes: 3
+        run: .github/panel-test.ps1 -App "$PWD\build\ciperki_artefacts\Release\Standalone\ciperki.exe"
       - name: Drag the groove into another program
         id: drag
         continue-on-error: true
@@ -76,6 +81,6 @@ jobs:
           Compress-Archive -Path out\* -DestinationPath ciperki-windows.zip
           gh release view windows *> $null
           if ($LASTEXITCODE -ne 0) { gh release create windows --prerelease --target $env:GITHUB_SHA --title "ciperki for Windows" --notes "The latest build that passed every check. Unzip it and copy the ciperki.vst3 folder to C:\Program Files\Common Files\VST3. The picture shows the window on the machine that built it." }
-          $files = @('ciperki-windows.zip'); if (Test-Path window.png) { $files += 'window.png' }
+          $files = @('ciperki-windows.zip'); foreach ($f in 'window.png', 'window-motion.png') { if (Test-Path $f) { $files += $f } }
           gh release upload windows @files --clobber
-          "Dragging out of the window: ${{ steps.drag.outcome }}" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "Dragging out of the window: ${{ steps.drag.outcome }}, opening the panel: ${{ steps.panel.outcome }}" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
