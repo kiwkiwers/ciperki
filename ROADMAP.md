@@ -2,7 +2,24 @@
 
 ## Next build
 
-Nothing on the list yet.
+1. **A panel for the modulators.** It opens at the right side and makes the window wider instead of squeezing what is there. It replaces the Motion tab and works on the Sound and the Pattern page.
+   - Every modulator is a row with a small live picture and what it moves. Click it to see its settings.
+   - Drag one onto anything to connect it. Everything that can take it lights up, and the same drag sets how much.
+   - Point at a modulator to see what it moves. Right-click a bar to see what moves it.
+2. **A more comprehensive set of modulators.** Add as many as you need, up to 16, from this set:
+
+   | | |
+   | --- | --- |
+   | Yours | Four bars that you name, each moving as many things as you like. They can be automated in Live |
+   | Goes by itself | LFO (more shapes, draw your own, free or in time, starts over with every hit or not, once or for ever), Drift, Rise (one slow move over 4 to 64 bars) |
+   | Starts with a hit | Envelope, Dice (a new value for every hit, which can also repeat its last few), Steps (also every third or fourth hit) |
+   | Follows how you play | Touch (how hard), Pace (how fast), Map (where on the map the hit lands), Bar (where in the bar it lands) |
+   | Listens | Follow (another drum, the whole kit, or another track in Live) |
+   | From your keyboard | Pressure, Mod wheel |
+
+   - Every bar and value can be moved, also the ones in Detail, in the deep settings, and Silk, Wool and Polyester on their own. Now it is 23 places.
+   - A modulator can move another one: how fast it goes, or how much it does.
+   - Projects made before keep their nine modulators and sound the same.
 
 ## Built in 0.6
 
