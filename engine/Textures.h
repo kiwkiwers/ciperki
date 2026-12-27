@@ -48,7 +48,7 @@ private:
     struct Digi { int reg = 0x4ACE; float ph = 1, h = 0, p1 = 0, p2 = 0, t = 0; Band u; } d;
     struct Beads { float l = 0, on = 0; Band a, b, a2, b2; float h1 = 0, h2 = 0; } bd;
     struct Contact { static constexpr int N = 24; int at[N] {}; float amp[N] {}, pan[N] {}; int n = 0, i = 0, t = 0, group = 0; float left = 0, p = 0, off = 0; Band a, b, d; bool let = false; } ct;
-    struct Leak { double ph = 0, pw = 0, pm = 0; float t = 0, g = 0, last = 0; int group = 3, pause = 3; Band a, b, a2, b2; } lk;
+    struct Leak { double ph = 0, pw = 0, pm = 0; float t = 0, g = 0, last = 0, low = 0, sign = 1; int group = 3, pause = 3; Band a, b, a2, b2; } lk;
     bool isGrain() const { return kind == TX_DUST || kind == TX_GLASS || kind == TX_BUBBLES; }
     float tn (float hz) const { return std::tan ((float) kPi * std::min (hz, sr * .44f) / sr); }
 
@@ -142,13 +142,13 @@ private:
     // One bar of character, three things: up to a third a dimmer chops the mains, in the middle a phone sends its bursts 217 times a second,
     // eight frames of silence for every one, and at the end a charger whines. Next to each other two of them sound at once
     void leak (const TexCtl& c, const float* env, float inv, float* mid, float* side, int n) {
-        auto& q = lk; const float hi = FA (c.at), h = hash01 (c.seed * 4.9f), h2 = hash01 (c.seed * 9.3f), wd = 1 - sstep (.15f, .4f, c.ch), ww = sstep (.62f, .88f, c.ch), wp = 1 - wd - ww, f1 = std::max (400.f, std::min (sr * .4f, hi * (.35f + .3f * h))), f2 = std::min (sr * .42f, hi * (1 + .5f * h2)), k1 = .3f, k2 = .42f, g1 = tn (f1), d1 = 1 / (1 + g1 * (g1 + k1)), g2 = tn (f2), d2 = 1 / (1 + g2 * (g2 + k2)), cut = .22f + .6f * hash01 (c.seed * 2.1f + c.ch), top = inv > 0 ? 1 / inv : 0, whine = std::min (sr * .4f, hi * (1.1f + .7f * h)), sag = (h2 - .5f) * .5f; const int slot = 4 + (int) (h * 5);
+        auto& q = lk; const float hi = FA (c.at), h = hash01 (c.seed * 4.9f), h2 = hash01 (c.seed * 9.3f), wd = 1 - sstep (.15f, .4f, c.ch), ww = sstep (.62f, .88f, c.ch), wp = 1 - wd - ww, f1 = std::max (400.f, std::min (sr * .4f, hi * (.35f + .3f * h))), f2 = std::min (sr * .42f, hi * (1 + .5f * h2)), k1 = .3f, k2 = .42f, g1 = tn (f1), d1 = 1 / (1 + g1 * (g1 + k1)), g2 = tn (f2), d2 = 1 / (1 + g2 * (g2 + k2)), lift = std::exp2 ((.62f - c.at) * 1.6f) * (1 + .5f * wd), cut = .22f + .6f * hash01 (c.seed * 2.1f + c.ch), top = inv > 0 ? 1 / inv : 0, whine = std::min (sr * .4f, hi * (1.1f + .7f * h)), sag = (h2 - .5f) * .5f; const int slot = 4 + (int) (h * 5);
         for (int j = 0; j < n; ++j) { const float E = std::min (1.f, env[j] * inv), gate = E > .16f ? 1.f : 0.f; q.g += (gate * (.5f + .5f * E) - q.g) * .03f; float x = 0;
-            if (wd > .01f) { q.ph += 100. / sr; if (q.ph >= 1) q.ph -= 1; x += wd * (q.ph > cut ? std::sin (3.1415927f * (float) q.ph) : 0) * 1.5f; }
+            if (wd > .01f) { q.ph += 100. / sr; if (q.ph >= 1) { q.ph -= 1; q.sign = -q.sign; } x += wd * q.sign * (q.ph > cut ? std::sin (3.1415927f * (float) q.ph) : 0) * 1.5f; }
             if (wp > .01f) { const double f = q.t * 216.68; const int fr = (int) f, u = fr % (q.group * slot + q.pause); const bool talk = u < q.group * slot && u % slot < slot - 1; const float in = (float) (f - fr); x += wp * (talk && in < .125f ? 1.6f * (1 + .15f * rng.bi()) : 0); }
-            const float dx = x - q.last; q.last = x; const float a = q.a.run (dx * 5, g1, k1, d1), b = q.b.run (dx * 5, g2, k2, d2); float y = dx * .5f + a * 1.1f + b * .8f + x * .12f, s = b * .5f - a * .25f;
+            const float dx = x - q.last; q.last = x; q.low += (x - q.low) * .008f; const float a = q.a.run (dx * 5, g1, k1, d1), b = q.b.run (dx * 5, g2, k2, d2); float y = dx * .5f + a * 1.1f + b * .8f + (x - q.low) * (.3f * wd + .4f * wp), s = b * .5f - a * .25f;
             if (ww > .01f) { q.pm += 100. / sr; if (q.pm >= 1) q.pm -= 1; q.pw += whine * (1 + sag * std::exp (-q.t / .03f)) / sr; if (q.pw >= 1) q.pw -= std::floor (q.pw); const float am = .62f + .38f * sinTurn (q.pm), v = sinTurn (q.pw) * am; y += ww * (v * .95f + .12f * rng.bi() * am); s += ww * .3f * sinTurn (q.pw + .21 < 1 ? q.pw + .21 : q.pw - .79) * am; }
-            q.t += 1 / sr; mid[j] = y * q.g * top; side[j] = s * q.g * top; }
+            q.t += 1 / sr; { const float k = q.g * top * (ww + (1 - ww) * lift); mid[j] = y * k; side[j] = s * k; } }
     }
     static constexpr float kWires = .5f;
 };

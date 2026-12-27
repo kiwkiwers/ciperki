@@ -77,9 +77,9 @@ struct GateBody {
     double p = 0, q = 0; float c = 0, a = 0, b = 0, g = 0; void reset() { p = q = 0; c = a = b = 0; }
     struct Ctl { float f0 = 200, mat = 0, open = .5f, hard = .85f, drop = 0; }; // open: how bright it gets
     static float light (float e) { return .74f * e * e + .26f * std::sqrt (e); }
-    static float ceiling (const Ctl& c, float sr) { return std::min (sr * .42f, std::max (c.f0 * 1.6f, 420 * std::exp2 (4.6f * c.open)) * (.55f + .53f * c.hard)); }
+    static float ceiling (const Ctl& c, float sr) { return std::min (sr * .42f, std::max (c.f0 * 1.6f, 420 * std::exp2 (4.6f * c.open)) * std::exp2 (2.2f * (c.hard - .85f))); }
     void run (const Ctl& k, const float* env, float top, float* out, int n, float sr) {
-        const float inv = top > 1e-6f ? 1 / top : 0, ka = 1 - std::exp (-1 / ((.0005f + .0022f * (1 - k.hard)) * sr)), kd = 1 - std::exp (-1 / (.0012f * sr)), w1 = sstep (.03f, .5f, k.mat), w2 = sstep (.45f, 1.f, k.mat), fm = 2.6f * w2, fc = ceiling (k, sr), f0 = k.f0 * std::exp2 (k.drop), lift = 1 / (1 + .35f * w1); static const float ratio = 2.52f;
+        const float inv = top > 1e-6f ? 1 / top : 0, ka = 1 - std::exp (-1 / ((.0005f + .0022f * (1 - k.hard)) * sr)), kd = 1 - std::exp (-1 / (.0012f * sr)), w1 = sstep (.03f, .5f, k.mat), w2 = sstep (.45f, 1.f, k.mat), fm = 2.6f * w2, fc = ceiling (k, sr), f0 = k.f0 * std::exp2 (k.drop), shut = (1 - k.open) * (1 - k.open), lift = std::pow (10.f, (1.7f * w1 + shut * (2.6f + 1.2f * w1 + 7.2f * w2)) / 20) / (1 + .35f * w1); static const float ratio = 2.52f;
         for (int j = 0; j < n; ++j) { const float t = light (std::min (1.2f, env[j] * inv)); c += (t - c) * (t > c ? ka : kd); if ((j & 7) == 0) g = 1 - std::exp (-6.2831853f * (22 + fc * c * c) / sr); const double d = f0 * (1 + .035 * c * c) / sr; p += d; if (p >= 1) p -= std::floor (p); q += d * ratio; if (q >= 1) q -= std::floor (q);
             double z = p + (fm > .01f ? fm * c * .159 * sinTurn (q) : 0); z -= std::floor (z); const float x = (sinTurn (z) + w1 * (.4f * sinTurn (3 * z) + .22f * sinTurn (5 * z) + .12f * sinTurn (7 * z))) * lift; a += g * (x * c - a); b += g * (a - b); out[j] = b * top; }
         if (c < 1e-5f && std::abs (b) < 1e-6f) a = b = 0; }
