@@ -21,6 +21,10 @@
    - A modulator can move another one: how fast it goes, or how much it does.
    - Projects made before keep their nine modulators and sound the same.
 
+3. **Soft gate**, a new Body. A tone that gets darker as it gets quieter, quickly at first and then slowly, as through a lamp and a light-sensitive resistor. Round, woody and soft.
+4. **Skip**, a new effect for any drum. The first moments of a hit get stuck, like on a scratched CD, and stop dead. Some settings stutter, some buzz, some shuffle.
+5. **Interference**, a new Texture. A phone next to a loudspeaker, a dimmer, a charger. Short, dry and electric.
+
 ## Built in 0.6
 
 - **Simplify and Complicate.** One bar on every drum, with the drum as it is in the middle, over three pairs: Silk and Rust, Wool and Porcelain, Polyester and Bark. For one drum or the whole kit, by hand, by motion or by automation in Live.
