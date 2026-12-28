@@ -2,7 +2,32 @@
 
 ## Next build
 
-Nothing on the list yet.
+1. **A truer samba.** The samba Lilt follows the tempo, and two styles join it: partido alto and samba-enredo. Today the last sixteenth fills 33% of the beat at any tempo. In 118 solo recordings by three players it fills 27% in slow samba, 29% in partido alto and 31% in fast samba-enredo.
+2. **Rhythms from animals.** A new family next to the world rhythms: click patterns of sperm whales and the drumming of wild chimpanzees, with their real timing and a few words about each. Roll gets the real speeds of woodpeckers.
+3. **Tap it, get a beat.** Tap a rhythm on two keys and ciperki builds a full pattern around it.
+
+### Notes for building
+
+Measured shares of the beat for the four sixteenths, median over all players:
+
+| Style | Recorded at | Shares | Recordings |
+|---|---|---|---|
+| Samba | 80 BPM | .248 .240 .242 .270 | 38 |
+| Partido alto | 100 BPM | .243 .224 .241 .287 | 40 |
+| Samba-enredo | 130 BPM | .252 .178 .251 .311 | 40 |
+| The Lilt in 0.7 | | .262 .174 .232 .332 | 1 |
+
+Each style was recorded at one tempo only, so the difference can come from the style as much as from the tempo.
+
+The most common whale pattern has gaps of 325, 316, 175 and 159 ms: two long, two short. The set has 21 patterns. Woodpeckers strike 14 to 26 times a second, depending on the species.
+
+Where it comes from, all on Zenodo:
+
+- Brazilian Rhythmic Instruments Dataset, [14051323](https://zenodo.org/records/14051323), needs a credit
+- Sperm whale click patterns, [4963528](https://zenodo.org/records/4963528), free of conditions
+- Woodpecker drumming, [6450595](https://zenodo.org/records/6450595), free of conditions
+- Chimpanzee drumming, [15175482](https://zenodo.org/records/15175482), needs a credit
+- Papers on turning taps into patterns: TapTamDrum, [10265237](https://zenodo.org/records/10265237), and El Bongosero, [14877393](https://zenodo.org/records/14877393). Their data is on other sites. The page of El Bongosero names no license; the one of TapTamDrum still has to be checked. Without a clear yes, build it from the papers and our own patterns.
 
 ## Built in 0.7
 
