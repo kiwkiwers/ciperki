@@ -100,7 +100,7 @@ No audio from any file is kept, only numbers that describe the sounds.
 
 ## The kits
 
-Twenty are built in. Point at one in the library to read what it is after. None of them contain samples.
+Twenty-nine are built in. Point at one in the library to read what it is after. None of them contain samples.
 
 - **Starting points**: Half and half, Skin and wood, Clean circuits, Broken furniture, Dusty swing, Breakneck.
 - **After Igorrr**: Cathedral riot (his metal and baroque side, around *Spirituality and Distortion*) and Butchered break (chopped Amen breaks).
@@ -109,6 +109,14 @@ Twenty are built in. Point at one in the library to read what it is after. None 
 - **After Fred again..**: Night bus (around *Actual Life*) and Low ceiling (around "Rumble").
 - **Glitch**: White room (after Ryoji Ikeda), Office at night (after Alva Noto) and Blinking lights (between the two). Tones that switch on and off, white noise, relays, hum, and a lot of empty space.
 - **Minimal**: Dry clicks, Soft and warm, Deep and empty.
+- **After single tracks**, one or two from each:
+  - Björk, *An Echo, a Stain*: Frozen lake
+  - Jockstrap, *50/50*: Jammed machine (the loop in the middle) and Paper cuts (the broken beat near the end)
+  - Igorrr, *ADHD*: No attention (the opening) and Sparks (the fast part)
+  - Igorrr, *Robert*: Chopped and frozen (the break) and Cold room (the slow end)
+  - Igorrr, *Opus Brain*: Dum and tek (the hand drums) and Iron half (the metal half)
+
+For those nine, the drums were first separated from everything else in the recording, so voices and instruments stayed out. Then a search tried thousands of settings per drum until ciperki came close to the recorded hit. The kits hold only those settings, no audio, and their rhythms are new ones in the same spirit.
 
 All but the starting points bring a rhythm made for them. It is first in the list under Rhythms, ciperki. Switching kits never changes your patterns.
 

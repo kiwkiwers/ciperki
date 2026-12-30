@@ -1,5 +1,5 @@
 cmake_minimum_required (VERSION 3.22)
-project (ciperki VERSION 0.7.0 LANGUAGES C CXX)
+project (ciperki VERSION 0.7.1 LANGUAGES C CXX)
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 # no Visual C++ redistributable needed on the machine that runs the plugin
